@@ -95,13 +95,13 @@ def test_quick_document_waits_as_new_and_detailed_one_is_under_review(tmp_path):
     assert sorted(row["mode"] for row in store.list_documents()) == ["detailed", "quick"]
 
 
-def test_document_without_photos_fails_and_is_retried_later(tmp_path):
+def test_document_without_photos_but_with_text_is_stored(tmp_path):
     inbox = MemInbox()
     inbox.add("drive-1", _document("D-1", "quick", photos=0))
     store = Store(tmp_path)
     report = pull_once(inbox=inbox, store=store, passphrase=PASS)
-    assert [remote_id for remote_id, _ in report.failed] == ["drive-1"]
-    assert store.list_documents() == []
+    assert report.failed == []
+    assert len(store.list_documents()) == 1
 
 
 def test_daily_report_details_are_read_by_the_pull(tmp_path):
@@ -221,3 +221,37 @@ def test_desktop_server_allows_only_the_desktop_page_origin(tmp_path, monkeypatc
     refused = client.get("/api/v1/health", headers={"Origin": "https://example.com"})
     assert allowed.headers.get("access-control-allow-origin") == "http://127.0.0.1:5173"
     assert "access-control-allow-origin" not in refused.headers
+
+# FD-13/FD-16: v2 intake and old document schema migration.
+def test_v2_text_only_document_is_stored(tmp_path):
+    inbox = MemInbox()
+    payload = _document('D-text', 'quick', photos=0)
+    payload.update(caption='text only', client_id='text-client', source='manual')
+    inbox.add('text-remote', payload)
+    store = Store(tmp_path)
+    report = pull_once(inbox=inbox, store=store, passphrase=PASS)
+    assert not report.failed
+    assert [(row['id'], row['caption'], row['image_count']) for row in store.list_documents()] == [('D-text', 'text only', 0)]
+
+def test_v2_pdf_metadata_and_client_deduplication(tmp_path):
+    inbox = MemInbox()
+    payload = _document('D-v2', 'quick', photos=0)
+    payload.update(caption='', attachments=[{'name': 'sample.pdf', 'mime': 'application/pdf', 'b64': base64.b64encode(b'%PDF-example').decode()}], client_id='c1', project_id='p1', project_name='Project', source='share', created_at='2026-01-01T00:00:00Z')
+    inbox.add('one', payload)
+    inbox.add('two', {**payload, 'id': 'D-copy'})
+    store = Store(tmp_path)
+    report = pull_once(inbox=inbox, store=store, passphrase=PASS)
+    assert not report.failed
+    assert len(store.list_documents()) == 1
+    assert (tmp_path / 'images' / 'D-v2-attachment-1.pdf').read_bytes() == b'%PDF-example'
+    with sqlite3.connect(tmp_path / 'field.sqlite3') as con:
+        assert con.execute('SELECT project_id, project_name, source, client_id FROM documents').fetchone() == ('p1', 'Project', 'share', 'c1')
+
+
+def test_v2_migrates_existing_document_database(tmp_path):
+    with sqlite3.connect(tmp_path / 'field.sqlite3') as con:
+        con.execute("CREATE TABLE documents (id TEXT PRIMARY KEY, mode TEXT NOT NULL, caption TEXT NOT NULL DEFAULT '', received_at TEXT NOT NULL, imported_at TEXT NOT NULL)")
+        con.execute("INSERT INTO documents VALUES ('old', 'quick', 'old text', 't', 't')")
+    store = Store(tmp_path)
+    assert store.list_documents()[0]['id'] == 'old'
+    assert store.add_document(document_id='new', mode='quick', caption='text', received_at='t', images=[], client_id='client')

@@ -3,7 +3,19 @@
 // download, opening) runs as it does in the app.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const queue = vi.hoisted(() => ({pending: [] as {clientId: string; name: string; bytes: Uint8Array; attempts: number; nextAttempt: number}[]}));
 vi.mock("../src/drive/gis", () => ({ accessToken: async () => "test-access-token" }));
+// FD-18: isolate sync tests from browser IndexedDB while keeping real transport and envelopes.
+vi.mock("../src/queue/outbox", async () => {
+  const { getTransport } = await import("../src/transport/transport");
+  const { INBOX_FOLDER_NAME } = await import("../src/config");
+  const pending = queue.pending;
+  return {
+    enqueue: async (clientId: string, name: string, bytes: Uint8Array) => { pending.push({clientId, name, bytes, attempts: 0, nextAttempt: 0}); },
+    retryOutbox: async () => { while (pending.length) { const item = pending[0]; await getTransport(true).put(INBOX_FOLDER_NAME, item.name, item.bytes); pending.shift(); } },
+    queuedDocuments: async () => pending,
+  };
+});
 vi.mock("../src/media/compress", () => ({ compressToJpeg: async () => new Uint8Array([0xff, 0xd8, 1, 2]) }));
 
 import { open, seal } from "../src/crypto/envelope";
@@ -81,6 +93,7 @@ function parseMultipart(body: Uint8Array, contentType: string) {
 let drive: FakeDrive;
 
 beforeEach(() => {
+  queue.pending.length = 0;
   drive = new FakeDrive();
   vi.stubGlobal("fetch", drive.handle);
 });
@@ -181,5 +194,37 @@ describe("phone edit and delete against Drive", () => {
     const state = await loadInbox(PASS);
 
     expect(state.items.find((item) => item.id === "doc-gone")).toBeUndefined();
+  });
+});
+
+// FD-16: v2 payload preserves attachments and enforces the raw document limit.
+describe("document v2", () => {
+  it("shows one document after an upload succeeded but its response was lost", async () => {
+    await sendDocument(PASS, {id: "retried", mode: "quick", caption: "متن", photos: []});
+    const stored = [...drive.files.values()][0];
+    drive.files.set("retry-copy", {...stored});
+    const state = await loadInbox(PASS);
+    expect(state.items.map(item => item.id)).toEqual(["retried"]);
+  });
+  it("shows retry status when a queued upload is also already visible remotely", async () => {
+    await sendDocument(PASS, {id: "uncertain-upload", mode: "quick", caption: "متن", photos: []});
+    const stored = [...drive.files.values()][0];
+    queue.pending.push({clientId: "client", name: stored.name, bytes: stored.bytes, attempts: 1, nextAttempt: 0});
+    const state = await loadInbox(PASS);
+    expect(state.items).toHaveLength(1);
+    expect(state.items[0]).toMatchObject({id: "uncertain-upload", queueStatus: "retry"});
+  });
+  it("maps PDF and project metadata into the sealed payload", async () => {
+    const pdf = Object.assign(new Blob([new Uint8Array([37, 80, 68, 70])], {type: "application/pdf"}), {name: "sample.pdf"}) as File;
+    await sendDocument(PASS, {id: "v2-pdf", mode: "quick", caption: "", photos: [], files: [pdf], projectId: "p1", projectName: "Project", source: "share"});
+    const file = [...drive.files.values()][0];
+    const payload = await open(file.bytes, PASS);
+    expect(payload).toMatchObject({project_id: "p1", project_name: "Project", source: "share", images_b64: [], attachments: [{name: "sample.pdf", mime: "application/pdf", b64: "JVBERg=="}]});
+    expect(payload.client_id).toBeTruthy();
+  });
+  it("rejects files over 15 MiB before sealing", async () => {
+    const pdf = {name: "large.pdf", type: "application/pdf", size: 15 * 1024 * 1024 + 1} as File;
+    await expect(sendDocument(PASS, {id: "large", mode: "quick", caption: "", photos: [], files: [pdf]})).rejects.toThrow("۱۵ مگابایت");
+    expect(drive.files.size).toBe(0);
   });
 });

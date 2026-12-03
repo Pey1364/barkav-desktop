@@ -21,6 +21,7 @@ export interface FieldItem {
   status: ItemStatus;
   photos: number;
   review?: ReviewInfo;
+  queueStatus?: "waiting" | "retry";
   /** Set when a decision exists: from this phone, or published by the desktop (it wins). */
   decision?: "approve" | "reject";
   decidedBy?: "phone" | "desktop";
@@ -37,6 +38,7 @@ export const STATUS_LABEL: Record<ItemStatus, string> = {
 
 /** Short, plain status for a document. */
 export function labelOf(item: FieldItem): string {
+  if (item.queueStatus) return item.queueStatus === "waiting" ? "در صف ارسال" : "ارسال نشد، دوباره تلاش می‌شود";
   if (item.status !== "decided") return STATUS_LABEL[item.status];
   const verdict = item.decision === "reject" ? "رد شد" : "تأیید شد";
   return `${verdict} ${item.decidedBy === "desktop" ? "در دسکتاپ" : "از گوشی"}`;

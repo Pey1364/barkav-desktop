@@ -31,3 +31,7 @@
 | FD-07s | دریافت اشتراک | `frontend/src/share/ShareConfirm.tsx`، `frontend/src/share/useShare.ts`، `frontend/android/app/src/main/java/ir/barkav/field/SharePlugin.java`، `frontend/tests/share-confirm.test.tsx` | دریافت و تأیید اشتراک | FD-07 | `share-draft.test.ts`، `share-confirm.test.tsx` | ارسال وابسته به F1؛ آزمون دستگاه باقی است |
 | FD-07p | پروژه | `frontend/src/projects/ProjectPicker.tsx` | انتخاب پروژه روی گوشی | FD-07p | `projects.test.ts` | آزمون رابط باقی است |
 | FD-07s | تصمیم | `docs/decisions/ADR-0011-share-project.md` | تصمیم دریافت و انتخاب پروژه | FD-07 | — | پذیرفته‌شده |
+| FD-15 | انتشار پروژه | `backend/barkav_field/projects.py` | انتشار فهرست پروژه‌های رمزشده | FD-01 | `test_projects.py` | انجام شده |
+| FD-16 | قرارداد | `docs/contracts/FIELD_ENVELOPE_V2.md` | قرارداد سند و پروژه‌ها | FD-01 | — | انجام شده |
+| FD-17 | انتقال | `frontend/src/transport/transport.ts` | رابط انتقال و آداپتور Drive | FD-07 | `frontend/tests/transport.test.ts` | آداپتور و آزمون ساخته شد |
+| FD-18 | صف | `frontend/src/queue/outbox.ts` | صف پایدار پاکت‌های رمزشده | FD-17 | `frontend/tests/outbox.test.ts` | صف و آزمون ساخته شد؛ اتصال صفحه با F2 |

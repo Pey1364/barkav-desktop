@@ -88,3 +88,21 @@ export async function downloadFile(token: string, fileId: string): Promise<Uint8
   const response = await request(token, `${DRIVE_API}/files/${fileId}?alt=media`);
   return new Uint8Array(await response.arrayBuffer());
 }
+
+/** FD-17: List file metadata in creation order, including all pages. */
+export async function listFileMetadata(token: string, folderId: string): Promise<{id: string; name: string; modified: string}[]> {
+  const files: {id: string; name: string; modified: string}[] = [];
+  let pageToken: string | undefined;
+  do {
+    const params = new URLSearchParams({ q: `'${folderId}' in parents and trashed = false`, fields: "nextPageToken,files(id,name,modifiedTime)", orderBy: "createdTime", pageSize: "200" });
+    if (pageToken) params.set("pageToken", pageToken);
+    const data = await (await request(token, `${DRIVE_API}/files?${params}`)).json() as { files?: {id: string; name?: string; modifiedTime?: string}[]; nextPageToken?: string };
+    files.push(...(data.files ?? []).map(f => ({id: f.id, name: f.name ?? "", modified: f.modifiedTime ?? ""})));
+    pageToken = data.nextPageToken;
+  } while (pageToken);
+  return files;
+}
+
+export async function removeFile(token: string, id: string): Promise<void> {
+  await request(token, `${DRIVE_API}/files/${encodeURIComponent(id)}`, {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({trashed: true})});
+}
