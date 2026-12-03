@@ -27,7 +27,7 @@
 - هر تغییر این فهرست و `ARCHITECTURE.md` را به‌روز می‌کند.
 
 | FD-07s | دریافت اشتراک | `frontend/src/share/ShareConfirm.tsx`، `frontend/src/share/useShare.ts`، `frontend/android/app/src/main/java/ir/barkav/field/SharePlugin.java`، `frontend/tests/share-confirm.test.tsx` | دریافت و تأیید اشتراک | FD-07 | `share-draft.test.ts`، `share-confirm.test.tsx` | متصل به F1؛ آزمون دستگاه باقی است |
-| FD-07p | پروژه | `frontend/src/projects/ProjectPicker.tsx` | انتخاب پروژه روی گوشی | FD-07p | `projects.test.ts` | آزمون رابط باقی است |
+| FD-07p | پروژه | `frontend/src/projects/ProjectPicker.tsx`، `frontend/src/projects/projects.ts` | انتخاب پروژه، کد هشت‌رقمی، افزودن و حذف محلی و ادغام با Drive | FD-07 | `projects.test.ts`، `share-confirm.test.tsx` | آزمون دستگاه و Drive واقعی باقی است |
 | FD-19 | تصمیم | `docs/decisions/ADR-0011-share-project.md` | تصمیم دریافت و انتخاب پروژه | FD-07 | — | پذیرفته‌شده |
 | FD-15 | انتشار پروژه | `backend/barkav_field/projects.py` | انتشار فهرست پروژه‌های رمزشده | FD-01 | `test_projects.py` | انجام شده |
 | FD-16 | قرارداد | `docs/contracts/FIELD_ENVELOPE_V2.md` | قرارداد سند و پروژه‌ها | FD-01 | — | انجام شده |

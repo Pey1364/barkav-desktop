@@ -1,6 +1,6 @@
 // FD-07p: synthetic project lists and in-memory browser storage.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cacheProjects, cachedProjects, loadProjects, parseProjects, recentProjects, rememberProject } from "../src/projects/projects";
+import { addProject, cacheProjects, cachedProjects, isManualProject, loadProjects, parseProjects, projectCodeError, recentProjects, rememberProject, removeProject } from "../src/projects/projects";
 
 vi.mock("../src/drive/gis", () => ({ accessToken: vi.fn(async () => "test-token") }));
 vi.mock("../src/drive/drive", () => ({ findOrCreateFolder: vi.fn(async () => "folder"), listFiles: vi.fn(async () => ["unrelated", "project-file"]), downloadFile: vi.fn(async () => new Uint8Array([1])) }));
@@ -32,6 +32,25 @@ describe("projects", () => {
   it("retains a manually named project as the most recent default", () => {
     rememberProject("name:نمونه");
     expect(recentProjects()[0]).toEqual({ id: "name:نمونه", name: "نمونه" });
+  });
+  it("validates codes and adds and removes local projects", () => {
+    expect(projectCodeError("۱۲۳۴۵۶۷۸")).toBeNull();
+    expect(projectCodeError("1234567")).toBeTruthy();
+    expect(projectCodeError("1234567x")).toBeTruthy();
+    expect(addProject(" نمونه ", "۱۲۳۴۵۶۷۸")).toEqual({id: "12345678", name: "نمونه"});
+    expect(() => addProject("دیگر", "12345678")).toThrow();
+    rememberProject("12345678");
+    expect(isManualProject("12345678")).toBe(true);
+    removeProject("12345678");
+    expect(recentProjects()).toEqual([]);
+  });
+  it("merges local projects and lets Drive replace a matching code", () => {
+    addProject("محلی", "12345678");
+    addProject("دیگر", "87654321");
+    rememberProject("12345678");
+    cacheProjects({version: 1, updated_at: "now", projects: [{id: "12345678", name: "نام Drive"}]});
+    expect(recentProjects()).toEqual([{id: "12345678", name: "نام Drive"}, {id: "87654321", name: "دیگر"}]);
+    expect(isManualProject("12345678")).toBe(false);
   });
   it("loads and caches only the named sealed project list", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ name: "projects.json" }) })));

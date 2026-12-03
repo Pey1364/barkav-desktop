@@ -2,6 +2,40 @@
 export interface Project { id: string; name: string }
 const CACHE = "barkav.field.projects.v1";
 const RECENT = "barkav.field.recentProjects.v1";
+const MANUAL = "barkav.field.manualProjects.v1";
+
+export function normalizeProjectCode(code: string): string {
+  return code.replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 0x06f0));
+}
+
+export function projectCodeError(code: string): string | null {
+  return /^[0-9]{8}$/.test(normalizeProjectCode(code)) ? null : "کد پروژه باید دقیقاً ۸ رقم باشد.";
+}
+
+function manualProjects(): Project[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(MANUAL) ?? "[]");
+    return Array.isArray(value) ? value.filter((p): p is Project => p && typeof p.id === "string" && /^[0-9]{8}$/.test(p.id) && typeof p.name === "string" && !!p.name.trim()) : [];
+  } catch { return []; }
+}
+
+export function addProject(name: string, code: string): Project {
+  const trimmed = name.trim(), id = normalizeProjectCode(code);
+  if (!trimmed) throw new Error("نام پروژه را وارد کنید.");
+  if (projectCodeError(code)) throw new Error(projectCodeError(code)!);
+  const existing = cachedProjects().find(p => p.id === id);
+  if (existing) throw new Error("پروژه‌ای با این کد وجود دارد.");
+  const project = { id, name: trimmed };
+  localStorage.setItem(MANUAL, JSON.stringify([...manualProjects(), project]));
+  return project;
+}
+
+export function isManualProject(id: string): boolean { return manualProjects().some(p => p.id === id); }
+
+export function removeProject(id: string): void {
+  localStorage.setItem(MANUAL, JSON.stringify(manualProjects().filter(p => p.id !== id)));
+  localStorage.setItem(RECENT, JSON.stringify(recentIds().filter(old => old !== id)));
+}
 
 export function parseProjects(value: unknown): Project[] {
   if (!value || typeof value !== "object") throw new Error("فهرست پروژه‌ها معتبر نیست.");
@@ -24,12 +58,14 @@ export function parseProjects(value: unknown): Project[] {
 export function cacheProjects(value: unknown): Project[] {
   const projects = parseProjects(value);
   localStorage.setItem(CACHE, JSON.stringify(value));
-  return projects;
+  localStorage.setItem(MANUAL, JSON.stringify(manualProjects().filter(p => !projects.some(remote => remote.id === p.id))));
+  return cachedProjects();
 }
 
 export function cachedProjects(): Project[] {
-  try { return parseProjects(JSON.parse(localStorage.getItem(CACHE) ?? "null")); }
-  catch { return []; }
+  let projects: Project[] = [];
+  try { projects = parseProjects(JSON.parse(localStorage.getItem(CACHE) ?? "null")); } catch { /* no cached Drive list */ }
+  return [...projects, ...manualProjects().filter(p => !projects.some(remote => remote.id === p.id))];
 }
 
 function recentIds(): string[] {
