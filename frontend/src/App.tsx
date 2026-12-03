@@ -16,6 +16,7 @@ import { clearPassphrase, loadPassphrase, savePassphrase } from "./settings/pass
 import { ConfirmAction, ConfirmDialog } from "./ui/Confirm";
 import { loadInbox, sendClassification, sendDecision, sendDelete, sendDocument, sendEdit, sendReport } from "./sync/service";
 import { queuedDocuments, retryOutbox } from "./queue/outbox";
+import { isNativeApp } from "./native/camera";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
 type Tab = "documents" | "reports" | "settings";
