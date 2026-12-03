@@ -74,6 +74,11 @@ CREATE TABLE IF NOT EXISTS document_images (
     image_sha256 TEXT NOT NULL,
     PRIMARY KEY (document_id, position)
 );
+CREATE TABLE IF NOT EXISTS document_attachments (
+    document_id TEXT NOT NULL, position INTEGER NOT NULL, name TEXT NOT NULL,
+    mime TEXT NOT NULL, file_path TEXT NOT NULL, file_sha256 TEXT NOT NULL,
+    PRIMARY KEY (document_id, position)
+);
 CREATE TABLE IF NOT EXISTS deleted_documents (
     id TEXT PRIMARY KEY,
     deleted_at TEXT NOT NULL
@@ -137,6 +142,12 @@ class Store:
             if column not in review_columns:
                 con.execute(f"ALTER TABLE review_items ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
 
+        document_columns = {row["name"] for row in con.execute("PRAGMA table_info(documents)")}
+        for column in ("project_id", "project_name", "source", "client_id", "created_at"):
+            if column not in document_columns:
+                con.execute(f"ALTER TABLE documents ADD COLUMN {column} TEXT")
+        con.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_documents_client_id ON documents(client_id) WHERE client_id IS NOT NULL AND client_id != ''")
+
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
         con = sqlite3.connect(self.db_path, timeout=15)
@@ -197,18 +208,21 @@ class Store:
 
     # documents (FD-13) ----------------------------------------------------------
 
-    def add_document(self, *, document_id: str, mode: str, caption: str, received_at: str, images: list[bytes]) -> bool:
+    def add_document(self, *, document_id: str, mode: str, caption: str, received_at: str, images: list[bytes], attachments: list[tuple[str, str, bytes]] | None = None, project_id: str | None = None, project_name: str | None = None, source: str | None = None, client_id: str | None = None, created_at: str | None = None) -> bool:
         """Store a document with its photos in order. Returns False if the id already exists."""
         if mode not in DOCUMENT_MODES:
             raise ValueError("document mode must be quick or detailed")
-        if not images:
-            raise ValueError("a document needs at least one photo")
+        attachments = attachments or []
+        if any(mime not in ("image/jpeg", "image/png", "image/webp", "application/pdf") for _, mime, _ in attachments):
+            raise ValueError("unsupported attachment type")
+        if not images and not attachments and not caption.strip():
+            raise ValueError("a document needs text or an attachment")
         with self._connect() as con:
-            if con.execute("SELECT 1 FROM documents WHERE id=?", (document_id,)).fetchone():
+            if con.execute("SELECT 1 FROM documents WHERE id=? OR (client_id IS NOT NULL AND client_id != '' AND client_id=?)", (document_id, client_id)).fetchone():
                 return False
             con.execute(
-                "INSERT INTO documents(id, mode, caption, received_at, imported_at) VALUES(?,?,?,?,?)",
-                (document_id, mode, caption, received_at, _now()),
+                "INSERT INTO documents(id, mode, caption, received_at, imported_at, project_id, project_name, source, client_id, created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (document_id, mode, caption, received_at, _now(), project_id, project_name, source, client_id, created_at),
             )
             for position, image in enumerate(images, start=1):
                 relative = f"images/{document_id}-{position}.jpg"
@@ -217,6 +231,13 @@ class Store:
                     "INSERT INTO document_images(document_id, position, image_path, image_sha256) VALUES(?,?,?,?)",
                     (document_id, position, relative, hashlib.sha256(image).hexdigest()),
                 )
+            for position, (name, mime, content) in enumerate(attachments, start=1):
+                suffix = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "application/pdf": ".pdf"}.get(mime)
+                if suffix is None:
+                    raise ValueError("unsupported attachment type")
+                relative = f"images/{document_id}-attachment-{position}{suffix}"
+                (self.data_dir / relative).write_bytes(content)
+                con.execute("INSERT INTO document_attachments VALUES(?,?,?,?,?,?)", (document_id, position, name, mime, relative, hashlib.sha256(content).hexdigest()))
         return True
 
     def document_image_path(self, document_id: str, position: int) -> Path | None:
@@ -292,6 +313,8 @@ class Store:
             existed = con.execute("SELECT 1 FROM documents WHERE id=?", (document_id,)).fetchone() is not None
             paths = [row["image_path"] for row in con.execute(
                 "SELECT image_path FROM document_images WHERE document_id=?", (document_id,)).fetchall()]
+            paths.extend(row["file_path"] for row in con.execute("SELECT file_path FROM document_attachments WHERE document_id=?", (document_id,)))
+            con.execute("DELETE FROM document_attachments WHERE document_id=?", (document_id,))
             con.execute("DELETE FROM document_images WHERE document_id=?", (document_id,))
             con.execute("DELETE FROM documents WHERE id=?", (document_id,))
             con.execute("DELETE FROM review_items WHERE id=?", (document_id,))

@@ -1,4 +1,4 @@
-// FD-15: Native Google authorization; access tokens remain in memory only.
+// FD-21: Native Google authorization; access tokens remain in memory only.
 import { registerPlugin } from "@capacitor/core";
 import { GOOGLE_CLIENT_ID } from "../config";
 

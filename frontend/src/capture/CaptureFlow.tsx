@@ -1,3 +1,5 @@
+import { ProjectPicker } from "../projects/ProjectPicker";
+import { rememberProject, type Project } from "../projects/projects";
 import { useEffect, useRef, useState } from "react";
 import type { FieldItem } from "../data/sample";
 import { CONSTRUCTION_PHASES, PAYMENT_METHODS, TRANSACTION_TITLES } from "../data/taxonomy";
@@ -18,11 +20,14 @@ export interface CaptureResult {
   review?: ReviewInput;
   /** Set when an existing document is changed: only its caption and classification are sent. */
   editingId?: string;
+  projectId?: string;
+  projectName?: string;
 }
 
 interface Props {
   /** An existing document being changed or completed; null for a new one. */
   editing: FieldItem | null;
+  passphrase: string | null;
   busy: boolean;
   onClose: () => void;
   onSubmit: (result: CaptureResult) => void;
@@ -47,7 +52,8 @@ const PREVIOUS: Partial<Record<Step, Step>> = {
 // The transaction path has five numbered steps.
 const STEP_NUMBER: Partial<Record<Step, number>> = { title: 1, method: 2, phase: 3, details: 4, kind: 5 };
 
-export function CaptureFlow({ editing, busy, onClose, onSubmit, onDailyReport }: Props) {
+export function CaptureFlow({ editing, passphrase, busy, onClose, onSubmit, onDailyReport }: Props) {
+  const [project, setProject] = useState<Project | null>(null);
   const known = editing?.review;
   const [step, setStep] = useState<Step>(editing ? "title" : "photos");
   const [photos, setPhotos] = useState<Photo[]>([]);
@@ -84,11 +90,14 @@ export function CaptureFlow({ editing, busy, onClose, onSubmit, onDailyReport }:
   }
 
   function submitQuick() {
-    onSubmit({ mode: "quick", caption: caption.trim(), photos: photos.map((photo) => photo.file) });
+    if (project) rememberProject(project.id);
+    onSubmit({ mode: "quick", caption: caption.trim(), photos: photos.map((photo) => photo.file), projectId: project?.id, projectName: project?.name });
   }
 
   function submitDetailed() {
+    if (project && !editing) rememberProject(project.id);
     onSubmit({
+      projectId: project?.id, projectName: project?.name,
       mode: "detailed",
       caption: caption.trim(),
       photos: photos.map((photo) => photo.file),
@@ -193,6 +202,7 @@ export function CaptureFlow({ editing, busy, onClose, onSubmit, onDailyReport }:
         {step === "mode" && (
           <>
             <p className="step-label">{toFa(photoCount)} عکس آماده است</p>
+            <ProjectPicker passphrase={passphrase} value={project} onChange={setProject} />
             <div className="choice-grid">
               <button className="choice" type="button" disabled={busy} onClick={submitQuick}>
                 <strong>ثبت سریع</strong>

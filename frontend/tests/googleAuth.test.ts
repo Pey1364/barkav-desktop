@@ -1,4 +1,4 @@
-// FD-15: Native routing, errors and browser GIS behavior.
+// FD-21: Native routing, errors and browser GIS behavior.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ native: false, token: vi.fn() }));
 vi.mock("@capacitor/core", () => ({ Capacitor: { isNativePlatform: () => mocks.native }, registerPlugin: () => ({ accessToken: mocks.token }) }));

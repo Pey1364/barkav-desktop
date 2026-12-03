@@ -17,7 +17,7 @@
 | FD-11 | نگهداری عبارت عبور | `backend/barkav_field/passphrase.py` | ذخیره و خواندن عبارت عبور در مخزن رمز ویندوز (سرویس `BARKAV Field`)؛ بدون فایل و بدون Git | keyring | `test_passphrase.py` (با مخزن ساختگی) | انجام شده؛ ذخیره‌ی واقعی روی رایانه با کاربر |
 | FD-12 | صف بازبینی (با انتشار نتیجه‌ی دسکتاپ به گوشی از طریق `outbox.py`) | `store.py` (بخش صف)، `intake.py` (پاکت `review_decision`)، `api.py` (مسیرهای `review-items`) | صف «در دست بررسی»: دسته‌بندی (عنوان، نوع تراکنش، نوع سند)، تأیید یا رد، تصمیم اول برنده؛ بدون ردیف مالی | FD-02، FD-05 | `test_review.py` | انجام شده (بک‌اند)؛ تصمیم از گوشی و نمایش آن در گوشی در FD-07 |
 | FD-13 | ثبت سند | `backend/barkav_field/store.py` (documents)، `intake.py` (kind document)، `frontend/src/capture/` | سند با چند عکس و شرح، دو حالت ثبت (سریع، با جزئیات)، مراحل ویزارد، گزارش روزانه با فاز و آب‌وهوا | FD-12، FD-07 | `test_documents.py`؛ رابط: ساخت و ساز | بک‌اند انجام شد؛ رابط نمایشی ساخته شد؛ فهرست عنوان‌ها از ۱۹.۱.۱ هنوز کپی نشده |
-| FD-14 | حساب کاربری | `frontend/src/settings/` | عبارت عبور روی گوشی: ذخیره در حافظه‌ی مرورگر این گوشی، و حذف. تغییر عبارت و عبارت دسکتاپ هنوز مانده | FD-07، FD-11 | — | بخش گوشی انجام شد؛ تغییر عبارت مانده |
+| FD-14 | حساب کاربری | `frontend/src/settings/` | عبارت عبور در نشست مرورگر یا مخزن رمزگذاری‌شدهٔ اندروید و مهاجرت مقدار قدیمی | FD-07، FD-11، FD-14a | `passphrase.test.ts` | آزمون دستگاه مانده |
 | FD-10 | ابزار توسعه | `backend/tools/send_test_entry.py` | آزمایش رفت‌وبرگشت با Drive واقعی: یک ورودی آزمایشی رمزشده می‌سازد، آپلود می‌کند، با همان مسیر `pull` در دیتابیس موقت می‌خواند و فایل را به سطل زباله می‌برد. دیتابیس واقعی و عبارت عبور واقعی استفاده نمی‌شوند | FD-01، FD-05، FD-06 | دستی؛ انجام شده | انجام شده |
 
 ## قاعده‌ی شماره‌گذاری
@@ -26,4 +26,13 @@
 - شناسه در سرآیند فایل و در پیام کامیت می‌آید.
 - هر تغییر این فهرست و `ARCHITECTURE.md` را به‌روز می‌کند.
 
-| FD-15 | Android Google sign-in | `frontend/src/native/googleAuth.ts`, `frontend/android/app/src/main/java/ir/barkav/field/GoogleAuthPlugin.java`, `frontend/tests/googleAuth.test.ts`, `docs/decisions/ADR-0012-native-google-signin.md`, `docs/plans/ANDROID_GOOGLE_SIGNIN_SETUP.md` | Native sign-in and Drive authorization | Credential Manager, AuthorizationClient | googleAuth.test.ts | Device verification pending |
+| FD-07s | دریافت اشتراک | `frontend/src/share/ShareConfirm.tsx`، `frontend/src/share/useShare.ts`، `frontend/android/app/src/main/java/ir/barkav/field/SharePlugin.java`، `frontend/tests/share-confirm.test.tsx` | دریافت و تأیید اشتراک | FD-07 | `share-draft.test.ts`، `share-confirm.test.tsx` | متصل به F1؛ آزمون دستگاه باقی است |
+| FD-07p | پروژه | `frontend/src/projects/ProjectPicker.tsx` | انتخاب پروژه روی گوشی | FD-07p | `projects.test.ts` | آزمون رابط باقی است |
+| FD-19 | تصمیم | `docs/decisions/ADR-0011-share-project.md` | تصمیم دریافت و انتخاب پروژه | FD-07 | — | پذیرفته‌شده |
+| FD-15 | انتشار پروژه | `backend/barkav_field/projects.py` | انتشار فهرست پروژه‌های رمزشده | FD-01 | `test_projects.py` | انجام شده |
+| FD-16 | قرارداد | `docs/contracts/FIELD_ENVELOPE_V2.md` | قرارداد سند و پروژه‌ها | FD-01 | — | انجام شده |
+| FD-17 | انتقال | `frontend/src/transport/transport.ts` | رابط انتقال و آداپتور Drive | FD-07 | `frontend/tests/transport.test.ts` | آداپتور و آزمون ساخته شد |
+| FD-18 | صف | `frontend/src/queue/outbox.ts` | صف پایدار پاکت‌های رمزشده | FD-17 | `frontend/tests/outbox.test.ts` | متصل به رابط F2؛ آزمون دستگاه مانده |
+| FD-14a | نگهداری امن | `frontend/android/app/src/main/java/ir/barkav/field/PassphrasePlugin.java`، `frontend/tests/passphrase.test.ts` | رمزگذاری عبارت عبور با Android Keystore و مهاجرت | FD-14 | `passphrase.test.ts`؛ آزمون دستگاه مانده | ساخته شد |
+| FD-20 | آزمون یکپارچه | `frontend/tests/share-outbox-integration.test.tsx` | تأیید مسیر اشتراک تا صف و رویداد وضعیت | FD-07s، FD-18 | `share-outbox-integration.test.tsx` | با وابستگی‌های ساختگی؛ آزمون دستگاه مانده |
+| FD-21 | Android Google sign-in | `frontend/src/native/googleAuth.ts`, `frontend/android/app/src/main/java/ir/barkav/field/GoogleAuthPlugin.java`, `frontend/tests/googleAuth.test.ts`, `docs/decisions/ADR-0012-native-google-signin.md`, `docs/plans/ANDROID_GOOGLE_SIGNIN_SETUP.md` | Native sign-in and Drive authorization | Credential Manager, AuthorizationClient | googleAuth.test.ts | Device verification pending |

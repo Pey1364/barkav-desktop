@@ -1,27 +1,24 @@
-// The passphrase is kept in this phone's browser storage, once (ADR-0005). It is never sent to
-// Google or written to the repository. If storage is blocked, the app asks again next time.
+// FD-14: Android Keystore storage; browser storage lasts only for this session.
+import { Capacitor, registerPlugin } from "@capacitor/core";
+
 const KEY = "barkav-field.passphrase";
+const native = registerPlugin<{ get(): Promise<{ value?: string }>; set(options: { value: string }): Promise<void>; clear(): Promise<void> }>("Passphrase");
+const android = () => Capacitor.getPlatform() === "android";
 
-export function loadPassphrase(): string | null {
-  try {
-    return window.localStorage.getItem(KEY);
-  } catch {
-    return null;
+export async function loadPassphrase(): Promise<string | null> {
+  const legacy = localStorage.getItem(KEY);
+  if (legacy !== null) {
+    await savePassphrase(legacy);
+    localStorage.removeItem(KEY);
   }
+  return android() ? (await native.get()).value ?? null : sessionStorage.getItem(KEY);
 }
-
-export function savePassphrase(value: string): void {
-  try {
-    window.localStorage.setItem(KEY, value);
-  } catch {
-    throw new Error("the passphrase could not be saved on this device");
-  }
+export async function savePassphrase(value: string): Promise<void> {
+  if (android()) await native.set({ value });
+  else sessionStorage.setItem(KEY, value);
 }
-
-export function clearPassphrase(): void {
-  try {
-    window.localStorage.removeItem(KEY);
-  } catch {
-    // Nothing to clear when storage is blocked.
-  }
+export async function clearPassphrase(): Promise<void> {
+  if (android()) await native.clear();
+  sessionStorage.removeItem(KEY);
+  localStorage.removeItem(KEY);
 }

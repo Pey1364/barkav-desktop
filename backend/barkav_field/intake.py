@@ -113,14 +113,22 @@ def _store_payload(store: Store, payload: dict) -> tuple[str, str] | None:
             return ("document-duplicate", str(payload["id"]))
         # Photos in order, plus the description; a quick document has no classification yet.
         images = [base64.b64decode(str(item), validate=True) for item in payload["images_b64"]]
+        attachments = [(str(item["name"]), str(item["mime"]), base64.b64decode(str(item["b64"]), validate=True)) for item in payload.get("attachments", [])]
+        if sum(map(len, images)) + sum(len(item[2]) for item in attachments) > 15 * 1024 * 1024:
+            raise ValueError("document too large")
+        if payload.get("source") not in (None, "share", "camera", "gallery", "manual"):
+            raise ValueError("invalid source")
         created = store.add_document(
             document_id=str(payload["id"]),
             mode=str(payload["mode"]),
             caption=str(payload.get("caption", "")),
             received_at=str(payload["received_at"]),
-            images=images,
+            images=images, attachments=attachments,
+            project_id=payload.get("project_id"), project_name=payload.get("project_name"),
+            source=payload.get("source"), client_id=payload.get("client_id"), created_at=payload.get("created_at"),
         )
-        store.create_review_item(item_id=str(payload["id"]), classification=payload.get("review"))
+        if created:
+            store.create_review_item(item_id=str(payload["id"]), classification=payload.get("review"))
         return ("document", str(payload["id"])) if created else ("document-duplicate", str(payload["id"]))
     if kind == "daily_report":
         details = {key: payload[key] for key in DAILY_REPORT_DETAILS if payload.get(key) not in (None, "")}

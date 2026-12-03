@@ -1,0 +1,5 @@
+# FD-16: Field document payload v2
+
+The encrypted outer envelope remains FIELD_ENVELOPE_V1 (version 1 and its AAD); this is an additive payload revision. Existing v1 envelopes remain readable. A document retains `kind`, `id`, `mode`, `caption`, `received_at`, `images_b64`, and optional `review`. It may include `attachments` (objects with `name`, `mime`, and base64 `b64`), `source` (`share`, `camera`, `gallery`, or `manual`), `project_id`, `project_name`, `client_id` (UUID for deduplication), and ISO 8601 `created_at`. Allowed attachment MIME types are `image/jpeg`, `image/png`, `image/webp`, and `application/pdf`. Documents may have no photos if caption text or an attachment is present. The total decoded attachment and photo size must not exceed 15 MiB. JPEG photos retain phone compression; PDFs are unchanged.
+
+A sealed outer v1 envelope named `projects.json` in Drive folder `meta` contains `{version: 1, projects: [{id, name}], updated_at}`. `updated_at` is ISO 8601. The publisher receives an outbox bound to `meta`; the caller manages the current file.

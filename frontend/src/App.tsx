@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import { ShareConfirm } from "./share/ShareConfirm";
+import { useShare } from "./share/useShare";
+import type { DocumentDraft } from "./sync/service";
+import { useCallback, useEffect, useState } from "react";
 import { CaptureFlow, type CaptureResult } from "./capture/CaptureFlow";
 import { DailyReportSheet, type DailyReport } from "./capture/DailyReportSheet";
 import { DocumentsList } from "./documents/DocumentsList";
@@ -12,6 +15,8 @@ import { persianLongDate } from "./lib/persianDate";
 import { clearPassphrase, loadPassphrase, savePassphrase } from "./settings/passphrase";
 import { ConfirmAction, ConfirmDialog } from "./ui/Confirm";
 import { loadInbox, sendClassification, sendDecision, sendDelete, sendDocument, sendEdit, sendReport } from "./sync/service";
+import { queuedDocuments, retryOutbox } from "./queue/outbox";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 
 type Tab = "documents" | "reports" | "settings";
 
@@ -30,8 +35,13 @@ interface Dialog {
 }
 
 export function App() {
+  const [shareNeedsPass, setShareNeedsPass] = useState(true);
+  const [shared, setShared] = useState<DocumentDraft | null>(null);
+  const onShareError = useCallback((message: string) => setToast(message), []);
+  const onShare = useCallback((draft: DocumentDraft) => { setShareNeedsPass(true); setShared(draft); }, []);
+  useShare(onShare, onShareError);
   const [tab, setTab] = useState<Tab>("documents");
-  const [passphrase, setPassphrase] = useState<string | null>(() => loadPassphrase());
+  const [passphrase, setPassphrase] = useState<string | null>(null);
   const [passphraseDraft, setPassphraseDraft] = useState("");
   const [connected, setConnected] = useState(false);
   const [sample, setSample] = useState(true);
@@ -54,13 +64,30 @@ export function App() {
   // Load Google's script now, so a tap can open the sign-in window at once. Then try a silent sign-in.
   useEffect(() => {
     preloadGoogle();
-    if (!passphrase) return;
-    accessToken(false)
-      .then(() => {
-        setConnected(true);
-        return refresh(passphrase);
-      })
-      .catch(() => undefined);
+    void loadPassphrase().then(async pass => {
+      setPassphrase(pass);
+      if (pass) {
+        await refresh(pass);
+        await accessToken(false); setConnected(true);
+      }
+    }).catch(() => undefined);
+    void retryOutbox().catch(() => undefined);
+    let remove: (() => void) | undefined;
+    if (Capacitor.getPlatform() === "android") {
+      const app = registerPlugin<{ addListener(event: string, callback: () => void): Promise<{ remove(): Promise<void> }> }>("Passphrase");
+      void app.addListener("resume", () => { void retryOutbox(true).catch(() => undefined); }).then(handle => { remove = () => { void handle.remove(); }; }).catch(() => undefined);
+    }
+    return () => remove?.();
+  }, []);
+
+  useEffect(() => {
+    const update = () => { void queuedDocuments().then(queue => setItems(current => current.map(item => {
+      const entry = queue.find(q => q.name === `${item.id}.json`);
+      return { ...item, queueStatus: entry ? (entry.attempts ? "retry" : "waiting") : undefined };
+    }))).catch(() => undefined); };
+    window.addEventListener("barkav-outbox-change", update);
+    update();
+    return () => window.removeEventListener("barkav-outbox-change", update);
   }, []);
 
   async function refresh(pass: string) {
@@ -93,22 +120,22 @@ export function App() {
     return null;
   }
 
-  function saveTypedPassphrase() {
+  async function saveTypedPassphrase() {
     const value = passphraseDraft.trim();
     if (!value) return;
     try {
-      savePassphrase(value);
+      await savePassphrase(value);
       setPassphrase(value);
       setPassphraseDraft("");
-      setDialog({ title: "عبارت عبور ذخیره شد", lines: ["روی همین گوشی ذخیره شد و به Google فرستاده نمی‌شود."] });
+      setDialog({ title: "عبارت عبور ذخیره شد", lines: [isNativeApp() ? "به‌صورت رمزگذاری‌شده روی این گوشی ذخیره شد." : "تا پایان این نشست مرورگر نگهداری می‌شود."] });
       if (connected) void refresh(value);
     } catch (error) {
       setToast(messageOf(error));
     }
   }
 
-  function forgetPassphrase() {
-    clearPassphrase();
+  async function forgetPassphrase() {
+    try { await clearPassphrase(); } catch { setToast("حذف عبارت عبور انجام نشد."); return; }
     setPassphrase(null);
     setToast("عبارت عبور از این گوشی پاک شد. سندهای Drive پاک نشده‌اند.");
   }
@@ -123,7 +150,7 @@ export function App() {
     try {
       // Sign in first, while the tap is still fresh; a window opened after a long wait is blocked.
       setProgress("ورود به Google…");
-      await withTimeout(accessToken(true), SIGN_IN_WAIT_MS, SIGN_IN_FAILED);
+      if (result.editingId) await withTimeout(accessToken(true), SIGN_IN_WAIT_MS, SIGN_IN_FAILED);
 
       if (result.editingId) {
         const editedId = result.editingId;
@@ -165,10 +192,11 @@ export function App() {
       } else {
         const id = crypto.randomUUID();
         await withTimeout(
-          sendDocument(pass, { id, mode: result.mode, caption: result.caption, photos: result.photos, review: result.review }, setProgress),
+          sendDocument(pass, { id, mode: result.mode, caption: result.caption, photos: result.photos, review: result.review, projectId: result.projectId, projectName: result.projectName, source: "camera" }, setProgress),
           UPLOAD_WAIT_MS,
           UPLOAD_TOO_SLOW,
         );
+        const queued = (await queuedDocuments()).find(entry => entry.name === `${id}.json`);
         const item: FieldItem = {
           id,
           caption: result.caption,
@@ -176,6 +204,7 @@ export function App() {
           mode: result.mode,
           status: result.mode === "quick" ? "pending" : "review",
           photos: result.photos.length,
+          queueStatus: queued ? (queued.attempts ? "retry" : "waiting") : undefined,
           review: result.review
             ? {
                 title: result.review.title,
@@ -212,6 +241,21 @@ export function App() {
       setBusy(false);
       setProgress(null);
     }
+  }
+
+  async function submitShare(draft: DocumentDraft) {
+    const pass = requirePassphrase();
+    if (!pass) return;
+    setBusy(true);
+    try {
+      await sendDocument(pass, draft, setProgress);
+      const queue = await queuedDocuments();
+      const entry = queue.find(item => item.name === `${draft.id}.json`);
+      const item: FieldItem = { id: draft.id, caption: draft.caption, receivedAt: new Date().toISOString(), mode: draft.mode, status: "pending", photos: draft.photos.length, queueStatus: entry ? (entry.attempts ? "retry" : "waiting") : undefined };
+      setItems(current => sample ? [item] : [item, ...current]);
+      setSample(false); setShared(null); setTab("documents");
+    } catch (error) { setToast(`ارسال انجام نشد: ${messageOf(error)}`); }
+    finally { setBusy(false); setProgress(null); }
   }
 
   async function removeDocument(item: FieldItem) {
@@ -368,8 +412,8 @@ export function App() {
             <strong>عبارت عبور</strong>
             <p>
               {passphrase
-                ? "روی همین گوشی ذخیره شده است. به Google فرستاده نمی‌شود."
-                : "این عبارت را یک بار وارد کن. فقط روی همین گوشی می‌ماند. اگر آن را گم کنی، سندهای رمزشده قابل خواندن نیستند."}
+                ? (isNativeApp() ? "روی همین گوشی رمزگذاری شده است." : "تا پایان نشست مرورگر نگهداری می‌شود.")
+                : "عبارت عبور را وارد کن. اگر آن را گم کنی، سندهای رمزشده قابل خواندن نیستند."}
             </p>
             {!passphrase && (
               <div className="field">
@@ -420,6 +464,7 @@ export function App() {
       {capture && (
         <CaptureFlow
           editing={capture.editing}
+          passphrase={passphrase}
           busy={busy}
           onClose={() => setCapture(null)}
           onSubmit={submitCapture}
@@ -429,6 +474,8 @@ export function App() {
           }}
         />
       )}
+
+      {shared && (passphrase ? <ShareConfirm key={shared.id} draft={shared} passphrase={passphrase} busy={busy} onCancel={() => setShared(null)} onSend={submitShare} /> : shareNeedsPass ? <div className="sheet-backdrop" role="dialog"><div className="sheet"><p>برای ارسال ابتدا عبارت عبور را در تنظیمات وارد کن.</p><button className="btn-primary" onClick={() => { setTab("settings"); setShareNeedsPass(false); }}>تنظیمات</button><button className="btn-ghost" onClick={() => setShared(null)}>انصراف</button></div></div> : null)}
 
       {dailyOpen && <DailyReportSheet busy={busy} onClose={() => setDailyOpen(false)} onSave={submitDaily} />}
 
