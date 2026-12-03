@@ -19,9 +19,15 @@
 | FD-13 | ثبت سند | `backend/barkav_field/store.py` (documents)، `intake.py` (kind document)، `frontend/src/capture/` | سند با چند عکس و شرح، دو حالت ثبت (سریع، با جزئیات)، مراحل ویزارد، گزارش روزانه با فاز و آب‌وهوا | FD-12، FD-07 | `test_documents.py`؛ رابط: ساخت و ساز | بک‌اند انجام شد؛ رابط نمایشی ساخته شد؛ فهرست عنوان‌ها از ۱۹.۱.۱ هنوز کپی نشده |
 | FD-14 | حساب کاربری | `frontend/src/settings/` | عبارت عبور روی گوشی: ذخیره در حافظه‌ی مرورگر این گوشی، و حذف. تغییر عبارت و عبارت دسکتاپ هنوز مانده | FD-07، FD-11 | — | بخش گوشی انجام شد؛ تغییر عبارت مانده |
 | FD-10 | ابزار توسعه | `backend/tools/send_test_entry.py` | آزمایش رفت‌وبرگشت با Drive واقعی: یک ورودی آزمایشی رمزشده می‌سازد، آپلود می‌کند، با همان مسیر `pull` در دیتابیس موقت می‌خواند و فایل را به سطل زباله می‌برد. دیتابیس واقعی و عبارت عبور واقعی استفاده نمی‌شوند | FD-01، FD-05، FD-06 | دستی؛ انجام شده | انجام شده |
+| FD-07s | دریافت اشتراک | `frontend/src/share/draft.ts`، `frontend/tests/share-draft.test.ts` | تبدیل دادهٔ اشتراک به پیش‌نویس و بررسی سقف حجم | FD-07 | `share-draft.test.ts` | ارسال وابسته به F1 |
+| FD-07p | فهرست پروژه | `frontend/src/projects/projects.ts`، `frontend/tests/projects.test.ts` | دریافت، اعتبارسنجی، حافظهٔ محلی و ترتیب انتخاب‌های اخیر | FD-07 | `projects.test.ts` | آزمون Drive واقعی باقی است |
 
 ## قاعده‌ی شماره‌گذاری
 
 - شناسه‌ی جدید = پیشوند `FD-` و شماره‌ی بعدی (یا پسوند حرفی برای بخشی از یک ماژول، مثل `FD-06a`).
 - شناسه در سرآیند فایل و در پیام کامیت می‌آید.
 - هر تغییر این فهرست و `ARCHITECTURE.md` را به‌روز می‌کند.
+
+| FD-07s | دریافت اشتراک | `frontend/src/share/ShareConfirm.tsx`، `frontend/src/share/useShare.ts`، `frontend/android/app/src/main/java/ir/barkav/field/SharePlugin.java`، `frontend/tests/share-confirm.test.tsx` | دریافت و تأیید اشتراک | FD-07 | `share-draft.test.ts`، `share-confirm.test.tsx` | ارسال وابسته به F1؛ آزمون دستگاه باقی است |
+| FD-07p | پروژه | `frontend/src/projects/ProjectPicker.tsx` | انتخاب پروژه روی گوشی | FD-07p | `projects.test.ts` | آزمون رابط باقی است |
+| FD-07s | تصمیم | `docs/decisions/ADR-0011-share-project.md` | تصمیم دریافت و انتخاب پروژه | FD-07 | — | پذیرفته‌شده |

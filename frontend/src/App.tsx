@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import { ShareConfirm } from "./share/ShareConfirm";
+import { useShare } from "./share/useShare";
+import type { DocumentDraft } from "./sync/service";
+import { useCallback, useEffect, useState } from "react";
 import { CaptureFlow, type CaptureResult } from "./capture/CaptureFlow";
 import { DailyReportSheet, type DailyReport } from "./capture/DailyReportSheet";
 import { DocumentsList } from "./documents/DocumentsList";
@@ -31,6 +34,11 @@ interface Dialog {
 }
 
 export function App() {
+  const [shareNeedsPass, setShareNeedsPass] = useState(true);
+  const [shared, setShared] = useState<DocumentDraft | null>(null);
+  const onShareError = useCallback((message: string) => setToast(message), []);
+  const onShare = useCallback((draft: DocumentDraft) => { setShareNeedsPass(true); setShared(draft); }, []);
+  useShare(onShare, onShareError);
   const [tab, setTab] = useState<Tab>("documents");
   const [passphrase, setPassphrase] = useState<string | null>(() => loadPassphrase());
   const [passphraseDraft, setPassphraseDraft] = useState("");
@@ -115,6 +123,10 @@ export function App() {
   }
 
   async function submitCapture(result: CaptureResult) {
+    if (!result.editingId && result.projectId) {
+      setToast("ارسال همراه پروژه پس از آماده‌شدن پشتیبانی ارسال فعال می‌شود.");
+      return;
+    }
     const pass = requirePassphrase();
     if (!pass) {
       setCapture(null);
@@ -166,7 +178,7 @@ export function App() {
       } else {
         const id = crypto.randomUUID();
         await withTimeout(
-          sendDocument(pass, { id, mode: result.mode, caption: result.caption, photos: result.photos, review: result.review }, setProgress),
+          sendDocument(pass, { id, mode: result.mode, caption: result.caption, photos: result.photos, review: result.review, projectId: result.projectId, projectName: result.projectName, source: "camera" }, setProgress),
           UPLOAD_WAIT_MS,
           UPLOAD_TOO_SLOW,
         );
@@ -213,6 +225,11 @@ export function App() {
       setBusy(false);
       setProgress(null);
     }
+  }
+
+  async function submitShare(_draft: DocumentDraft) {
+    // The existing sender discards projects and attachments until F1 is integrated.
+    setToast("ارسال اشتراک‌گذاری پس از آماده‌شدن پشتیبانی ارسال فعال می‌شود.");
   }
 
   async function removeDocument(item: FieldItem) {
@@ -425,6 +442,7 @@ export function App() {
       {capture && (
         <CaptureFlow
           editing={capture.editing}
+          passphrase={passphrase}
           busy={busy}
           onClose={() => setCapture(null)}
           onSubmit={submitCapture}
@@ -434,6 +452,8 @@ export function App() {
           }}
         />
       )}
+
+      {shared && (passphrase ? <ShareConfirm key={shared.id} draft={shared} passphrase={passphrase} busy={busy} onCancel={() => setShared(null)} onSend={submitShare} /> : shareNeedsPass ? <div className="sheet-backdrop" role="dialog"><div className="sheet"><p>برای ارسال ابتدا عبارت عبور را در تنظیمات وارد کن.</p><button className="btn-primary" onClick={() => { setTab("settings"); setShareNeedsPass(false); }}>تنظیمات</button><button className="btn-ghost" onClick={() => setShared(null)}>انصراف</button></div></div> : null)}
 
       {dailyOpen && <DailyReportSheet busy={busy} onClose={() => setDailyOpen(false)} onSave={submitDaily} />}
 

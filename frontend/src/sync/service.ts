@@ -26,6 +26,10 @@ export interface DocumentDraft {
   caption: string;
   photos: File[];
   review?: ReviewInput;
+  projectId?: string;
+  projectName?: string;
+  source?: "share" | "camera" | "gallery" | "manual";
+  files?: File[];
 }
 
 export interface InboxState {
