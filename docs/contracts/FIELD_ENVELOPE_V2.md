@@ -9,3 +9,5 @@ Each project may additionally contain `phases: [{id, name, subphases: [{id, name
 For new project selections, `project_id` and the project's `id` in `meta/projects.json` are the same eight-digit 19.2.0 project code, represented as a string of Latin digits (including leading zeroes). The phone accepts Persian digits for manual entry and stores Latin digits. Existing drafts and queued items with `name:` identifiers remain valid and are sent unchanged.
 
 New phone documents may include `entry: {tx_type, phase_id?, phase_name?, subphase_id?, subphase_name?, receipt_text}`. `tx_type` and nonblank `receipt_text` are required for new transaction submissions; phase fields apply to construction cost and notes. Older documents without `entry` remain valid. The outer envelope remains v1. The desktop consumer is a later task.
+
+A `document_edit` payload sent from the phone wizard may also carry the same additive `entry`, `project_id` and `project_name` fields; `caption` then equals `entry.receipt_text`. Existing consumers that ignore these fields keep working.

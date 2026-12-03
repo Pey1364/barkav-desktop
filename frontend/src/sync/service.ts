@@ -123,10 +123,15 @@ export async function sendClassification(passphrase: string, itemId: string, rev
 }
 
 /** Change a document's caption and/or its classification. The desktop applies the latest change it reads. */
-export async function sendEdit(passphrase: string, itemId: string, caption: string | undefined, review?: ReviewInput): Promise<void> {
+export async function sendEdit(passphrase: string, itemId: string, caption: string | undefined, review?: ReviewInput, wizard?: { entry: Entry; projectId?: string; projectName?: string }): Promise<void> {
   const payload: Payload = { kind: "document_edit", id: itemId };
   if (caption !== undefined) payload.caption = caption;
   if (review) payload.review = reviewPayload(review);
+  if (wizard) {
+    payload.entry = wizard.entry;
+    if (wizard.projectId) payload.project_id = wizard.projectId;
+    if (wizard.projectName) payload.project_name = wizard.projectName;
+  }
   await sendPayload(passphrase, `${crypto.randomUUID()}.json`, payload);
 }
 

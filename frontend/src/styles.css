@@ -899,3 +899,16 @@ button {
   width: auto;
   padding-inline: 14px;
 }
+
+/* FD-07s: transaction wizard polish (large touch targets). */
+.wiz-steps { display: flex; gap: 6px; }
+.wiz-steps i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+.wiz-steps i.on { background: var(--accent); }
+.wiz .choice-grid { grid-template-columns: 1fr 1fr; }
+.wiz .choice { min-height: 56px; justify-content: center; align-items: center; text-align: center; font-size: 15px; font-weight: 700; }
+.wiz .input, .wiz .select, .wiz .textarea { min-height: 52px; font-size: 16px; }
+.wiz .textarea { min-height: 140px; }
+.wiz .btn-primary, .wiz .btn-ghost { min-height: 52px; }
+.wiz .actions .btn-ghost { min-width: 96px; }
+.wiz-summary { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 16px; background: var(--card-strong); border: 1px solid var(--card-border); }
+.wiz-summary p { margin: 0; overflow-wrap: anywhere; }

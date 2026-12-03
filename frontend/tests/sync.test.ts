@@ -187,6 +187,16 @@ describe("phone edit and delete against Drive", () => {
     expect(item.review).toMatchObject({ title: "هزینه ساخت", phase: "۰۴ - کف‌سازی", amount: "2000000" });
   });
 
+  it("sends wizard entry fields with an edit and applies the new receipt text", async () => {
+    await sendDocument(PASS, { id: "doc-wiz", mode: "quick", caption: "اولیه", photos: [new File([], "w.jpg")] });
+    const entry = { tx_type: "یادداشت", phase_name: "فاز", subphase_name: "زیر", receipt_text: "متن رسید" };
+    await sendEdit(PASS, "doc-wiz", entry.receipt_text, undefined, { entry, projectId: "12345678", projectName: "پروژه" });
+
+    const [item] = (await loadInbox(PASS)).items;
+
+    expect(item.caption).toBe("متن رسید");
+  });
+
   it("hides a deleted document from the list", async () => {
     await sendDocument(PASS, { id: "doc-gone", mode: "quick", caption: "حذفی", photos: [new File([], "g.jpg")] });
     await sendDelete(PASS, "doc-gone");

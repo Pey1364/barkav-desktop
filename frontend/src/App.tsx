@@ -3,7 +3,6 @@ import { ShareConfirm } from "./share/ShareConfirm";
 import { useShare } from "./share/useShare";
 import type { DocumentDraft } from "./sync/service";
 import { useCallback, useEffect, useState } from "react";
-import { CaptureFlow, type CaptureResult } from "./capture/CaptureFlow";
 import { DailyReportSheet, type DailyReport } from "./capture/DailyReportSheet";
 import { DocumentsList } from "./documents/DocumentsList";
 import type { FieldItem } from "./data/sample";
@@ -11,11 +10,10 @@ import { accessToken, preloadGoogle } from "./drive/gis";
 import { CameraIcon, GearIcon, ReceiptIcon, ReportIcon } from "./icons";
 import { withTimeout } from "./lib/async";
 import { toFa } from "./lib/digits";
-import { formatAmount } from "./lib/format";
 import { persianLongDate } from "./lib/persianDate";
 import { clearPassphrase, loadPassphrase, savePassphrase } from "./settings/passphrase";
 import { ConfirmAction, ConfirmDialog } from "./ui/Confirm";
-import { loadInbox, sendClassification, sendDecision, sendDelete, sendDocument, sendEdit, sendReport } from "./sync/service";
+import { loadInbox, sendDecision, sendDelete, sendDocument, sendEdit, sendReport } from "./sync/service";
 import { queuedDocuments, retryOutbox } from "./queue/outbox";
 import { isNativeApp } from "./native/camera";
 import { Capacitor, registerPlugin } from "@capacitor/core";
@@ -48,7 +46,7 @@ export function App() {
   const [connected, setConnected] = useState(false);
   const [items, setItems] = useState<FieldItem[]>([]);
   const [reports, setReports] = useState<DailyReport[]>([]);
-  const [capture, setCapture] = useState<{ editing: FieldItem | null } | null>(null);
+  const [editTarget, setEditTarget] = useState<FieldItem | null>(null);
   const [dailyOpen, setDailyOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<FieldItem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -140,100 +138,24 @@ export function App() {
     setToast("عبارت عبور از این گوشی پاک شد. سندهای Drive پاک نشده‌اند.");
   }
 
-  async function submitCapture(result: CaptureResult) {
+  async function submitEdit(draft: DocumentDraft) {
     const pass = requirePassphrase();
-    if (!pass) {
-      setCapture(null);
-      return;
-    }
+    if (!pass || !draft.entry) { setEditTarget(null); return; }
+    const entry = draft.entry;
     setBusy(true);
     try {
-      // Sign in first, while the tap is still fresh; a window opened after a long wait is blocked.
       setProgress("ورود به Google…");
-      if (result.editingId) await withTimeout(accessToken(true), SIGN_IN_WAIT_MS, SIGN_IN_FAILED);
-
-      if (result.editingId) {
-        const editedId = result.editingId;
-        const review = result.review;
-        const caption = result.caption;
-        const isQuickCompletion = items.find((item) => item.id === editedId)?.status === "pending";
-        setProgress("رمزنگاری و ارسال…");
-        if (isQuickCompletion && review) {
-          await withTimeout(sendClassification(pass, editedId, review), UPLOAD_WAIT_MS, UPLOAD_TOO_SLOW);
-        } else {
-          await withTimeout(sendEdit(pass, editedId, caption, review), UPLOAD_WAIT_MS, UPLOAD_TOO_SLOW);
-        }
-        setItems((current) =>
-          current.map((item) => {
-            if (item.id !== editedId) return item;
-            const nextStatus = item.status === "decided" ? item.status : "review";
-            return {
-              ...item,
-              caption,
-              status: nextStatus,
-              review: review
-                ? {
-                    title: review.title,
-                    method: review.method,
-                    phase: review.phase,
-                    eventDate: review.eventDate,
-                    amount: review.amount,
-                    kind: review.documentKind,
-                  }
-                : item.review,
-            };
-          }),
-        );
-        setCapture(null);
-        setDialog({
-          title: "تغییرات ذخیره شد",
-          lines: [review ? `${review.title} · ${review.method} · ${review.phase}` : "شرح سند به‌روز شد."],
-        });
-      } else {
-        const id = crypto.randomUUID();
-        await withTimeout(
-          sendDocument(pass, { id, mode: result.mode, caption: result.caption, photos: result.photos, review: result.review, projectId: result.projectId, projectName: result.projectName, source: "camera" }, setProgress),
-          UPLOAD_WAIT_MS,
-          UPLOAD_TOO_SLOW,
-        );
-        const queued = (await queuedDocuments()).find(entry => entry.name === `${id}.json`);
-        const item: FieldItem = {
-          id,
-          caption: result.caption,
-          receivedAt: new Date().toISOString(),
-          mode: result.mode,
-          status: result.mode === "quick" ? "pending" : "review",
-          photos: result.photos.length,
-          queueStatus: queued ? (queued.attempts ? "retry" : "waiting") : undefined,
-          review: result.review
-            ? {
-                title: result.review.title,
-                method: result.review.method,
-                phase: result.review.phase,
-                eventDate: result.review.eventDate,
-                amount: result.review.amount,
-                kind: result.review.documentKind,
-              }
-            : undefined,
-        };
-        setItems((current) => [item, ...current]);
-        setCapture(null);
-        setDialog(
-          result.mode === "quick"
-            ? {
-                title: "ثبت سریع انجام شد",
-                lines: [`${toFa(result.photos.length)} عکس با شرح ذخیره شد.`, "سند در پندینگ است؛ بعداً می‌توانی تکمیلش کنی."],
-              }
-            : {
-                title: "سند ثبت شد",
-                lines: [
-                  `${result.review?.title ?? ""} · ${result.review?.method ?? ""} · ${result.review?.phase ?? ""}`,
-                  result.review?.amount ? `مبلغ: ${formatAmount(result.review.amount)} ریال` : "",
-                  "سند برای بازبینی ارسال شد.",
-                ].filter(Boolean),
-              },
-        );
-      }
+      await withTimeout(accessToken(true), SIGN_IN_WAIT_MS, SIGN_IN_FAILED);
+      setProgress("رمزنگاری و ارسال…");
+      await withTimeout(sendEdit(pass, draft.id, entry.receipt_text, undefined, { entry, projectId: draft.projectId, projectName: draft.projectName }), UPLOAD_WAIT_MS, UPLOAD_TOO_SLOW);
+      setItems((current) => current.map((item) => item.id !== draft.id ? item : {
+        ...item,
+        caption: entry.receipt_text,
+        status: item.status === "decided" ? item.status : "review",
+        review: { title: entry.tx_type, method: "", phase: entry.phase_name ?? "", eventDate: "", amount: "", kind: "" },
+      }));
+      setEditTarget(null);
+      setDialog({ title: "تغییرات ذخیره شد", lines: [`${entry.tx_type}${entry.phase_name ? ` · ${entry.phase_name}` : ""}`] });
     } catch (error) {
       setToast(`ارسال انجام نشد: ${messageOf(error)}`);
     } finally {
@@ -346,7 +268,7 @@ export function App() {
           <DocumentsList
             items={items}
             busy={busy}
-            onEdit={(item) => setCapture({ editing: item })}
+            onEdit={(item) => setEditTarget(item)}
             onDelete={(item) => setDeleteTarget(item)}
             onDecide={decide}
           />
@@ -457,18 +379,8 @@ export function App() {
         </div>
       </nav>
 
-      {capture && (
-        <CaptureFlow
-          editing={capture.editing}
-          passphrase={passphrase}
-          busy={busy}
-          onClose={() => setCapture(null)}
-          onSubmit={submitCapture}
-          onDailyReport={() => {
-            setCapture(null);
-            setDailyOpen(true);
-          }}
-        />
+      {editTarget && passphrase && (
+        <ShareConfirm key={`edit-${editTarget.id}`} draft={{ id: editTarget.id, mode: "detailed", caption: editTarget.caption, photos: [] }} passphrase={passphrase} busy={busy} onCancel={() => setEditTarget(null)} onSend={submitEdit} />
       )}
 
       {shared && (passphrase ? <ShareConfirm key={shared.id} draft={shared} passphrase={passphrase} busy={busy} onCancel={() => setShared(null)} onSend={submitShare} /> : shareNeedsPass ? <div className="sheet-backdrop" role="dialog"><div className="sheet"><p>برای ارسال ابتدا عبارت عبور را در تنظیمات وارد کن.</p><button className="btn-primary" onClick={() => { setTab("settings"); setShareNeedsPass(false); }}>تنظیمات</button><button className="btn-ghost" onClick={() => setShared(null)}>انصراف</button></div></div> : null)}
