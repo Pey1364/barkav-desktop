@@ -3,8 +3,9 @@
 import type { DailyReport } from "../capture/DailyReportSheet";
 import { open, seal, toBase64, type Payload } from "../crypto/envelope";
 import type { FieldItem, ReviewInfo } from "../data/sample";
-import { downloadFile, findOrCreateFolder, listFiles, uploadFile } from "../drive/drive";
-import { accessToken } from "../drive/gis";
+import { getTransport } from "../transport/transport";
+import { enqueue, retryOutbox, queuedDocuments } from "../queue/outbox";
+import { INBOX_FOLDER_NAME } from "../config";
 import { toAsciiDigits, toFa } from "../lib/digits";
 import { plainAmount } from "../lib/format";
 import { compressToJpeg } from "../media/compress";
@@ -26,6 +27,10 @@ export interface DocumentDraft {
   caption: string;
   photos: File[];
   review?: ReviewInput;
+  projectId?: string;
+  projectName?: string;
+  source?: "share" | "camera" | "gallery" | "manual";
+  files?: File[];
 }
 
 export interface InboxState {
@@ -61,9 +66,7 @@ function reviewFrom(data: unknown): ReviewInfo | undefined {
 }
 
 async function sendPayload(passphrase: string, fileName: string, payload: Payload): Promise<void> {
-  const token = await accessToken(true);
-  const folder = await findOrCreateFolder(token);
-  await uploadFile(token, folder, fileName, await seal(payload, passphrase));
+  await getTransport(true).put(INBOX_FOLDER_NAME, fileName, await seal(payload, passphrase));
 }
 
 /** A new document: photos in order, the caption, and the classification when it was detailed. */
@@ -73,10 +76,23 @@ export async function sendDocument(
   onProgress?: (text: string) => void,
 ): Promise<void> {
   const images: string[] = [];
+  const attachments: {name: string; mime: string; b64: string}[] = [];
+  let size = 0;
+  const limit = 15 * 1024 * 1024;
+  const checkSize = () => { if (size > limit) throw new Error("حجم فایل‌های سند نباید بیشتر از ۱۵ مگابایت باشد."); };
   for (let index = 0; index < draft.photos.length; index += 1) {
     onProgress?.(`آماده‌سازی عکس ${toFa(index + 1)} از ${toFa(draft.photos.length)}…`);
-    images.push(toBase64(await compressToJpeg(draft.photos[index])));
+    const bytes = await compressToJpeg(draft.photos[index]);
+    size += bytes.length; checkSize();
+    images.push(toBase64(bytes));
   }
+  for (const file of draft.files ?? []) {
+    if (!["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(file.type)) throw new Error("نوع فایل پیوست پشتیبانی نمی‌شود.");
+    size += file.size;
+    checkSize();
+    attachments.push({ name: file.name, mime: file.type, b64: toBase64(new Uint8Array(await file.arrayBuffer())) });
+  }
+  if (!images.length && !attachments.length && !draft.caption.trim()) throw new Error("متن یا فایل سند را وارد کن.");
   onProgress?.("رمزنگاری و ارسال به Drive…");
   const payload: Payload = {
     kind: "document",
@@ -85,9 +101,16 @@ export async function sendDocument(
     caption: draft.caption,
     received_at: new Date().toISOString(),
     images_b64: images,
+    client_id: crypto.randomUUID(),
+    created_at: new Date().toISOString(),
+    ...(attachments.length ? {attachments} : {}),
+    ...(draft.source ? {source: draft.source} : {}),
+    ...(draft.projectId ? {project_id: draft.projectId} : {}),
+    ...(draft.projectName ? {project_name: draft.projectName} : {}),
   };
   if (draft.review) payload.review = reviewPayload(draft.review);
-  await sendPayload(passphrase, `${draft.id}.json`, payload);
+  await enqueue(String(payload.client_id), `${draft.id}.json`, await seal(payload, passphrase));
+  await retryOutbox(true, true);
 }
 
 /** Wizard answers for a quick document that the phone is completing. */
@@ -160,9 +183,11 @@ function reportFrom(payload: Payload): DailyReport {
 
 /** Read the inbox folder and open every file with the passphrase. Newest documents come first. */
 export async function loadInbox(passphrase: string): Promise<InboxState> {
-  const token = await accessToken(false);
-  const folder = await findOrCreateFolder(token);
-  const ids = await listFiles(token, folder);
+  const transport = getTransport();
+  const queued = await queuedDocuments();
+  let ids: {id: string; name: string; modified: string}[];
+  try { ids = await transport.list(INBOX_FOLDER_NAME); }
+  catch (error) { if (!queued.length) throw error; ids = []; }
 
   const documents: Payload[] = [];
   const reports: DailyReport[] = [];
@@ -174,9 +199,9 @@ export async function loadInbox(passphrase: string): Promise<InboxState> {
   const desktopOutcomes = new Map<string, "approve" | "reject">();
   let failed = 0;
 
-  for (const id of ids) {
+  for (const { id } of ids) {
     try {
-      const payload = await open(await downloadFile(token, id), passphrase);
+      const payload = await open(await transport.get(id), passphrase);
       if (payload.kind === "document") documents.push(payload);
       else if (payload.kind === "daily_report") reports.push(reportFrom(payload));
       else if (payload.kind === "review_classification") {
@@ -196,8 +221,17 @@ export async function loadInbox(passphrase: string): Promise<InboxState> {
     }
   }
 
+  // An upload can succeed remotely while its response is lost. A retry may
+  // create a second Drive file for the same sealed document.
+  const seenClients = new Set<string>();
   const items = documents
     .reverse()
+    .filter((payload) => {
+      if (typeof payload.client_id !== "string" || !payload.client_id) return true;
+      if (seenClients.has(payload.client_id)) return false;
+      seenClients.add(payload.client_id);
+      return true;
+    })
     .filter((payload) => !deleted.has(String(payload.id)))
     .map((payload) => {
       const id = String(payload.id);
@@ -207,5 +241,15 @@ export async function loadInbox(passphrase: string): Promise<InboxState> {
       const phone = decisions.get(id);
       return phone ? { ...item, status: "decided" as const, decision: phone, decidedBy: "phone" as const } : item;
     });
+  for (const entry of queued) {
+    try {
+      const payload = await open(entry.bytes, passphrase);
+      if (payload.kind !== "document") continue;
+      const index = items.findIndex(item => item.id === String(payload.id));
+      const queueStatus = entry.attempts ? "retry" as const : "waiting" as const;
+      if (index >= 0) items[index] = {...items[index], queueStatus};
+      else items.unshift({...itemFrom(payload, undefined, undefined), queueStatus});
+    } catch { failed += 1; }
+  }
   return { items, reports: reports.reverse(), failed };
 }

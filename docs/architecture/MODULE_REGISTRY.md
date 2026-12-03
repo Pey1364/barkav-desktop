@@ -25,3 +25,9 @@
 - شناسه‌ی جدید = پیشوند `FD-` و شماره‌ی بعدی (یا پسوند حرفی برای بخشی از یک ماژول، مثل `FD-06a`).
 - شناسه در سرآیند فایل و در پیام کامیت می‌آید.
 - هر تغییر این فهرست و `ARCHITECTURE.md` را به‌روز می‌کند.
+
+| FD-15 | انتشار پروژه | `backend/barkav_field/projects.py` | انتشار فهرست پروژه‌های رمزشده | FD-01 | `test_projects.py` | انجام شده |
+| FD-16 | قرارداد | `docs/contracts/FIELD_ENVELOPE_V2.md` | قرارداد سند و پروژه‌ها | FD-01 | — | انجام شده |
+
+| FD-17 | انتقال | `frontend/src/transport/transport.ts` | رابط انتقال و آداپتور Drive | FD-07 | `frontend/tests/transport.test.ts` | آداپتور و آزمون ساخته شد |
+| FD-18 | صف | `frontend/src/queue/outbox.ts` | صف پایدار پاکت‌های رمزشده | FD-17 | `frontend/tests/outbox.test.ts` | صف و آزمون ساخته شد؛ اتصال صفحه با F2 |
