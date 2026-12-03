@@ -21,8 +21,11 @@ export interface ReviewInput {
   documentKind: "financial" | "non_financial";
 }
 
+export interface Entry { tx_type: string; phase_id?: string; phase_name?: string; subphase_id?: string; subphase_name?: string; receipt_text: string }
+
 export interface DocumentDraft {
   id: string;
+  entry?: Entry;
   mode: "quick" | "detailed";
   caption: string;
   photos: File[];
@@ -108,6 +111,7 @@ export async function sendDocument(
     ...(draft.projectId ? {project_id: draft.projectId} : {}),
     ...(draft.projectName ? {project_name: draft.projectName} : {}),
   };
+  if (draft.entry) payload.entry = draft.entry;
   if (draft.review) payload.review = reviewPayload(draft.review);
   await enqueue(String(payload.client_id), `${draft.id}.json`, await seal(payload, passphrase));
   await retryOutbox(true, true);
@@ -164,7 +168,7 @@ function itemFrom(payload: Payload, classification: Payload | undefined, edit: P
     caption: String(edit?.caption ?? payload.caption ?? ""),
     receivedAt: String(payload.received_at),
     mode: quick ? "quick" : "detailed",
-    status: quick && !reviewSource ? "pending" : "review",
+    status: quick && !reviewSource && !payload.entry ? "pending" : "review",
     photos: images,
     review: reviewFrom(reviewSource),
   };

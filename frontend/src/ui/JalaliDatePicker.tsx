@@ -57,7 +57,7 @@ export function JalaliDatePicker({ id, value, onChange }: Props) {
           inputMode="numeric"
           dir="ltr"
           value={value}
-          placeholder="۱۴۰۵/۰۷/۲۴"
+          placeholder="سال/ماه/روز"
           onChange={(event) => onChange(event.target.value)}
         />
         <button type="button" className="icon-btn" aria-label="باز کردن تقویم" aria-expanded={open} onClick={toggle}>

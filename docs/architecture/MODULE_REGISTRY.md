@@ -1,5 +1,10 @@
 # فهرست ماژول‌ها (BARKAV Field)
 
+FD-25: `frontend/tests/review-screen.test.tsx`، آزمون تعامل فهرست پروژه، ارسال تصمیم و خطاهای اتصال برای FD-24.
+
+FD-23: `frontend/src/sync/review.ts`، دریافت فهرست و ارسال تصمیم رمزگذاری‌شده؛ آزمون `review.test.ts`.
+FD-24: `frontend/src/review/ReviewScreen.tsx`، رابط بازبینی پروژه و ویرایش تصمیم.
+
 شناسه‌ها ثابت‌اند. اگر ماژولی حذف شود، شناسه‌اش کنار گذاشته می‌شود و دوباره استفاده نمی‌شود.
 
 | شناسه | لایه | فایل | کار | وابستگی | تست | وضعیت |
@@ -36,3 +41,6 @@
 | FD-14a | نگهداری امن | `frontend/android/app/src/main/java/ir/barkav/field/PassphrasePlugin.java`، `frontend/tests/passphrase.test.ts` | رمزگذاری عبارت عبور با Android Keystore و مهاجرت | FD-14 | `passphrase.test.ts`؛ آزمون دستگاه مانده | ساخته شد |
 | FD-20 | آزمون یکپارچه | `frontend/tests/share-outbox-integration.test.tsx` | تأیید مسیر اشتراک تا صف و رویداد وضعیت | FD-07s، FD-18 | `share-outbox-integration.test.tsx` | با وابستگی‌های ساختگی؛ آزمون دستگاه مانده |
 | FD-21 | Android Google sign-in | `frontend/src/native/googleAuth.ts`, `frontend/android/app/src/main/java/ir/barkav/field/GoogleAuthPlugin.java`, `frontend/tests/googleAuth.test.ts`, `docs/decisions/ADR-0012-native-google-signin.md`, `docs/plans/ANDROID_GOOGLE_SIGNIN_SETUP.md` | Native sign-in and Drive authorization | Credential Manager, AuthorizationClient | googleAuth.test.ts | Device verification pending |
+
+FD-07s: the phone share and manual flow uses a transaction wizard and writes additive entry fields; project review reads sealed lists and sends decisions; device verification remains pending.
+| FD-22 | Contract | `docs/contracts/FIELD_REVIEW_V1.md` | Sealed review feed and decisions | FD-01, FD-07, FD-23, FD-24 | `review.test.ts`, `review-screen.test.tsx` | Phone implemented; desktop publisher and consumer and device verification pending |

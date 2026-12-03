@@ -1,17 +1,29 @@
-// FD-07s: review the incoming share before sending.
-import { useEffect, useState } from "react";
-import type { DocumentDraft } from "../sync/service";
+﻿// FD-07s: transaction wizard and confirmation for manual and shared documents.
+import { useState } from "react";
+import type { DocumentDraft, Entry } from "../sync/service";
 import { ProjectPicker } from "../projects/ProjectPicker";
 import { rememberProject, type Project } from "../projects/projects";
-import { toFa } from "../lib/digits";
-export function ShareConfirm({ draft, passphrase, busy, onCancel, onSend }: { draft: DocumentDraft; passphrase: string | null; busy: boolean; onCancel: () => void; onSend: (draft: DocumentDraft) => void }) {
- const [caption, setCaption] = useState(draft.caption); const [project, setProject] = useState<Project | null>(null);
- const [urls, setUrls] = useState<string[]>([]);
- useEffect(() => { const next = draft.photos.map(URL.createObjectURL); setUrls(next); return () => next.forEach(URL.revokeObjectURL); }, [draft]);
- return <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="تأیید ارسال"><div className="sheet" dir="rtl"><h3>تأیید ارسال</h3>
- <div className="photos">{urls.map((url, i) => <div className="photo" key={url}><img src={url} alt={`عکس ${toFa(i + 1)}`} /></div>)}</div>
- {(draft.files ?? []).map((f, i) => <p key={i}>📄 {f.name} · {toFa(Math.ceil(f.size / 1024))} کیلوبایت</p>)}
- <ProjectPicker passphrase={passphrase} value={project} onChange={setProject} />
- <div className="field"><label htmlFor="share-caption">شرح سند</label><textarea id="share-caption" className="textarea" value={caption} onChange={e => setCaption(e.target.value)} /></div>
- <p>نوع ثبت: ثبت سریع</p><div className="actions"><button className="btn-primary" type="button" disabled={busy || !project} onClick={() => { if (!project) return; rememberProject(project.id); onSend({ ...draft, caption, projectId: project.id, projectName: project.name }); }}>ارسال</button><button className="btn-ghost" type="button" disabled={busy} onClick={onCancel}>انصراف</button></div></div></div>;
+import { TRANSACTION_TITLES } from "../data/taxonomy";
+
+export function needsPhase(type: string): boolean { return type === "هزینه ساخت" || type === "یادداشت"; }
+export function ShareConfirm({ draft, passphrase, busy, onCancel, onSend, reviewProject, onDecision, error }: { error?: string; reviewProject?: Project; onDecision?: (entry: Entry, decision: "approve" | "reject") => void; draft: DocumentDraft; passphrase: string | null; busy: boolean; onCancel: () => void; onSend: (draft: DocumentDraft) => void }) {
+ const [step, setStep] = useState<"type" | "phase" | "text" | "confirm">("type");
+ const [project, setProject] = useState<Project | null>(reviewProject ?? null);
+ const [type, setType] = useState(draft.entry?.tx_type ?? "");
+ const initialPhase = reviewProject?.phases?.find(p => p.id === draft.entry?.phase_id) ?? reviewProject?.phases?.find(p => p.name === draft.entry?.phase_name);
+ const initialSub = initialPhase?.subphases.find(s => s.id === draft.entry?.subphase_id) ?? initialPhase?.subphases.find(s => s.name === draft.entry?.subphase_name);
+ const [phaseId, setPhaseId] = useState(initialPhase?.id ?? draft.entry?.phase_id ?? ""); const [phaseName, setPhaseName] = useState(draft.entry?.phase_name ?? initialPhase?.name ?? "");
+ const [subId, setSubId] = useState(initialSub?.id ?? draft.entry?.subphase_id ?? ""); const [subName, setSubName] = useState(draft.entry?.subphase_name ?? initialSub?.name ?? "");
+ const [text, setText] = useState(draft.entry?.receipt_text ?? draft.caption);
+ const [files, setFiles] = useState<File[]>(draft.files ?? []);
+ const phase = project?.phases?.find(p => p.id === phaseId);
+ function entry(): Entry { return { tx_type: type, receipt_text: text.trim(), ...(needsPhase(type) ? { ...(phaseId ? {phase_id: phaseId} : {}), ...(phaseName.trim() ? {phase_name: phaseName.trim()} : {}), ...(subId ? {subphase_id: subId} : {}), ...(subName.trim() ? {subphase_name: subName.trim()} : {}) } : {}) }; }
+ return <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="ثبت تراکنش"><div className="sheet" dir="rtl">
+ <h3>{step === "confirm" ? "تأیید ارسال" : "ثبت تراکنش"}</h3>
+ {error && <p role="alert">{error}</p>}
+ {step === "type" && <><div className="field"><span>عنوان تراکنش</span><div className="choice-grid">{TRANSACTION_TITLES.map(t => <button type="button" className={`choice${type === t ? " on" : ""}`} aria-pressed={type === t} key={t} onClick={() => setType(t)}>{t}</button>)}</div></div>{!reviewProject && <ProjectPicker passphrase={passphrase} value={project} onChange={p => { if (p?.id !== project?.id) { setPhaseId(""); setPhaseName(""); setSubId(""); setSubName(""); } setProject(p); }} />}<button className="btn-primary" disabled={!type || !project} onClick={() => setStep(needsPhase(type) ? "phase" : "text")}>بعدی</button></>}
+ {step === "phase" && <><div className="field"><label htmlFor="entry-phase">فاز اجرایی</label>{project?.phases?.length ? <select id="entry-phase" className="select" value={phaseId || (phaseName ? "__existing__" : "")} onChange={e => { const p = project.phases?.find(x => x.id === e.target.value); setPhaseId(p?.id ?? ""); setPhaseName(p?.name ?? ""); setSubId(""); setSubName(""); }}><option value="">انتخاب کنید</option>{phaseName && !phase && <option value={phaseId || "__existing__"}>{phaseName}</option>}{project.phases.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select> : <input id="entry-phase" className="input" value={phaseName} onChange={e => { setPhaseId(""); setPhaseName(e.target.value); setSubId(""); }} />}</div><div className="field"><label htmlFor="entry-subphase">زیر فاز</label>{phase?.subphases.length ? <select id="entry-subphase" className="select" value={subId || (subName ? "__existing__" : "")} onChange={e => { const sub = phase.subphases.find(x => x.id === e.target.value); setSubId(sub?.id ?? ""); setSubName(sub?.name ?? ""); }}><option value="">انتخاب کنید</option>{subName && !phase.subphases.some(s => s.id === subId) && <option value={subId || "__existing__"}>{subName}</option>}{phase.subphases.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select> : <input id="entry-subphase" className="input" value={subName} onChange={e => { setSubId(""); setSubName(e.target.value); }} />}</div><div className="actions"><button className="btn-ghost" onClick={() => setStep("type")}>قبلی</button><button className="btn-primary" disabled={!phaseName.trim() || !subName.trim()} onClick={() => setStep("text")}>بعدی</button></div></>}
+ {step === "text" && <><div className="field"><label htmlFor="receipt-text">متن رسید</label><textarea id="receipt-text" className="textarea" value={text} onChange={e => setText(e.target.value)} /></div>{draft.source === "manual" && <div className="field"><label htmlFor="receipt-file">عکس یا فایل PDF (اختیاری)</label><input id="receipt-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple onChange={e => setFiles(Array.from(e.target.files ?? []))} /></div>}<div className="actions"><button className="btn-ghost" onClick={() => setStep(needsPhase(type) ? "phase" : "type")}>قبلی</button><button className="btn-primary" disabled={!text.trim()} onClick={() => setStep("confirm")}>بعدی</button></div></>}
+ {step === "confirm" && <><p>{project?.name} · {type}</p>{needsPhase(type) && <p>{phaseName} {subName}</p>}<p>{text}</p>{[...draft.photos, ...files].map((f, i) => <p key={i}>{f.name}</p>)}<div className="actions"><button className="btn-ghost" disabled={busy} onClick={() => setStep("text")}>قبلی</button>{onDecision ? <><button className="btn-primary" disabled={busy || !text.trim()} onClick={() => onDecision(entry(), "approve")}>تأیید</button><button className="btn-ghost" disabled={busy || !text.trim()} onClick={() => onDecision(entry(), "reject")}>رد</button></> : <button className="btn-primary" disabled={busy || !project || !text.trim()} onClick={() => { if (!project) return; rememberProject(project.id); onSend({ ...draft, caption: text.trim(), entry: entry(), files, projectId: project.id, projectName: project.name }); }}>ارسال برای بررسی</button>}</div></>}
+ <button className="btn-ghost" disabled={busy} onClick={onCancel}>انصراف</button></div></div>;
 }

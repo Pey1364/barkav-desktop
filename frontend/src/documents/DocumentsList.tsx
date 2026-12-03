@@ -15,8 +15,6 @@ const FILTERS: { value: Filter; label: string }[] = [
 
 interface Props {
   items: FieldItem[];
-  /** Example items are shown with no actions. */
-  sample: boolean;
   busy: boolean;
   onEdit: (item: FieldItem) => void;
   onDelete: (item: FieldItem) => void;
@@ -24,7 +22,7 @@ interface Props {
 }
 
 /** The registered documents, filtered by where they are. Each item can be edited, deleted or decided. */
-export function DocumentsList({ items, sample, busy, onEdit, onDelete, onDecide }: Props) {
+export function DocumentsList({ items, busy, onEdit, onDelete, onDecide }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const matches = (item: FieldItem, value: Filter) => value === "all" || item.status === value;
   const shown = items.filter((item) => matches(item, filter));
@@ -66,7 +64,6 @@ export function DocumentsList({ items, sample, busy, onEdit, onDelete, onDecide 
                   {item.review.kind ? ` · ${item.review.kind === "financial" ? "سند مالی" : "سند غیرمالی"}` : ""}
                 </small>
               )}
-              {!sample && (
                 <div className="actions doc-actions">
                   {item.status === "review" && (
                     <>
@@ -85,7 +82,6 @@ export function DocumentsList({ items, sample, busy, onEdit, onDelete, onDecide 
                     حذف
                   </button>
                 </div>
-              )}
             </div>
           </li>
         ))}

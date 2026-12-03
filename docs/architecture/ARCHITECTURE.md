@@ -49,6 +49,7 @@ flowchart LR
 
 ## وضعیت
 
+- FD-07: فهرست گوشی بدون دادهٔ نمایشی آغاز می‌شود؛ سندهای واقعی و صف موجود همچنان از مسیرهای قبلی بارگذاری می‌شوند.
 - FD-07s دریافت اشتراک اندروید، صفحهٔ تأیید و ارسال از صف را دارد؛ آزمون دستگاه مانده است.
 - FD-07p فهرست پروژه، انتخابگر و ترتیب انتخاب‌های اخیر را فراهم می‌کند؛ آزمون Drive واقعی مانده است.
 
@@ -66,3 +67,7 @@ flowchart LR
 برای ثبت آفلاین، سند جدید پیش از ورود Google به `sendDocument` سپرده می‌شود. فهرست هنگام آغاز برنامه بارگذاری و وضعیت ردیف‌ها با رویداد `barkav-outbox-change` به‌روز می‌شود. صف فقط بایت پاکت و فرادادهٔ تلاش را نگه می‌دارد؛ عبارت عبور در آن ذخیره نمی‌شود. عبارت عبور در اندروید با کلید Android Keystore رمزگذاری و در مرورگر فقط در نشست نگهداری می‌شود؛ مقدار قدیمی پس از انتقال موفق از localStorage حذف می‌شود.
 اگر نتیجهٔ آپلود نامشخص باشد و همان سند در Drive و صف دیده شود، فهرست یک ردیف با وضعیت صف نشان می‌دهد تا تلاش مجدد به پایان برسد.
 اگر تلاش مجدد چند فایل با `client_id` یکسان در Drive بسازد، فهرست گوشی آن‌ها را یک سند نشان می‌دهد؛ دریافت دسکتاپ نیز شناسهٔ تکراری را نادیده می‌گیرد.
+
+FD-07s uses a shared phone transaction wizard for manual and shared submissions. The additive `entry` payload is documented in FIELD_ENVELOPE_V2. FD-23 and FD-24 read the project review feed and send sealed decisions as described in FIELD_REVIEW_V1; desktop publishing and decision consumption are future work. A failed decision keeps the editor open for retry, and stale project responses are discarded.
+
+FD-07s preserves review phase names when a published item has no matching catalog ID; matching names are resolved to project phase IDs. Device and live Drive verification remain outstanding.

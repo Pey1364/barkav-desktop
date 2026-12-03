@@ -186,7 +186,6 @@ export function CaptureFlow({ editing, passphrase, busy, onClose, onSubmit, onDa
                 className="textarea"
                 value={caption}
                 onChange={(event) => setCaption(event.target.value)}
-                placeholder="مثلاً: فاکتور آجر نما از فروشگاه ..."
               />
               <small>مثل پیام تلگرام بنویس.</small>
             </div>

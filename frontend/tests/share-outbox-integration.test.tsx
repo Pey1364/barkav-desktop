@@ -27,15 +27,25 @@ beforeEach(async () => {
  vi.stubGlobal('window', new EventTarget());
  app(); const effects = h.effects.splice(0); effects.forEach(fn => fn()); await tick();
 });
+it('starts with no sample documents or queued entries', async () => {
+ const list = find(app(), e => e.type === DocumentsList);
+ expect(list.props.items).toEqual([]);
+ expect(h.queue).toEqual([]);
+});
 async function send(files: File[], caption: string) {
  const draft = {id:'doc-1', mode:'quick' as const, caption, photos:[], files, source:'share' as const};
  h.share(draft); const element = find(app(), e => e.type === ShareConfirm); expect(element).toBeTruthy();
  const appStates = h.states; h.states = []; h.index = 0; h.effects = [];
  let view = ShareConfirm(element.props);
  find(view, e => e.type === ProjectPicker).props.onChange({id:'project-1', name:'پروژه'});
+ find(view, e => e.type === 'button' && e.props.children === '\u0648\u0631\u0648\u062f\u06cc').props.onClick();
+ h.index = 0; view = ShareConfirm(element.props);
+ find(view, e => e.type === 'button' && e.props.children === '\u0628\u0639\u062f\u06cc').props.onClick();
+ h.index = 0; view = ShareConfirm(element.props);
+ find(view, e => e.type === 'button' && e.props.children === '\u0628\u0639\u062f\u06cc').props.onClick();
  h.index = 0; view = ShareConfirm(element.props);
  h.states = appStates;
- await find(view, e => e.type === 'button' && e.props.children === 'ارسال').props.onClick(); await tick();
+ await find(view, e => e.type === 'button' && e.props.children === '\u0627\u0631\u0633\u0627\u0644 \u0628\u0631\u0627\u06cc \u0628\u0631\u0631\u0633\u06cc').props.onClick(); await tick();
 }
 it.each([['PDF', [new File(['pdf'], 'test.pdf', {type:'application/pdf'})], 'شرح'], ['text only', [], 'متن تنها']])('sends %s through confirmation to the sealed outbox', async (_label, files, caption) => {
  await send(files, caption);

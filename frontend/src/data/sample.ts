@@ -1,5 +1,4 @@
-// Example items, shown only until the phone is connected and the real list is read from Drive.
-// They are not records.
+// FD-07: document types and status labels used by the phone UI.
 export type ItemStatus = "pending" | "review" | "decided" | "sent" | "waiting" | "read";
 
 /** What the wizard recorded for a document (from the sealed payload). */
@@ -44,14 +43,3 @@ export function labelOf(item: FieldItem): string {
   return `${verdict} ${item.decidedBy === "desktop" ? "در دسکتاپ" : "از گوشی"}`;
 }
 
-function ago(minutes: number): string {
-  return new Date(Date.now() - minutes * 60_000).toISOString();
-}
-
-export function sampleItems(): FieldItem[] {
-  return [
-    { id: "s1", caption: "بابت آجر نما", receivedAt: ago(35), mode: "detailed", status: "sent", photos: 2 },
-    { id: "s2", caption: "خرید میلگرد", receivedAt: ago(70), mode: "quick", status: "waiting", photos: 1 },
-    { id: "s3", caption: "کرایه‌ی ماشین", receivedAt: ago(60 * 26), mode: "detailed", status: "read", photos: 1 },
-  ];
-}

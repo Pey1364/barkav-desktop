@@ -14,7 +14,7 @@ export function ProjectPicker({ passphrase, value, onChange }: { passphrase: str
     if (!value && projects.length) onChange(projects[0]);
     else if (value) {
       const current = projects.find(p => p.id === value.id);
-      if (current && current.name !== value.name) onChange(current);
+      if (current && current !== value) onChange(current);
     }
   }, [projects, value, onChange]);
   function add() {

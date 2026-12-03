@@ -20,8 +20,9 @@ async function request(token: string, url: string, init: RequestInit = {}): Prom
   return response;
 }
 
-export async function findOrCreateFolder(token: string, name: string = INBOX_FOLDER_NAME): Promise<string> {
-  const query = `name = '${name}' and mimeType = '${FOLDER_MIME}' and trashed = false`;
+export async function findOrCreateFolder(token: string, name: string = INBOX_FOLDER_NAME, parentId?: string): Promise<string> {
+  const safeName = name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const query = `name = '${safeName}' and mimeType = '${FOLDER_MIME}' and trashed = false${parentId ? ` and '${parentId}' in parents` : ''}`;
   const params = new URLSearchParams({ q: query, fields: "files(id)", pageSize: "10" });
   const found = (await (await request(token, `${DRIVE_API}/files?${params}`)).json()) as { files?: { id: string }[] };
   const existing = found.files?.[0];
@@ -30,7 +31,7 @@ export async function findOrCreateFolder(token: string, name: string = INBOX_FOL
   const created = await request(token, `${DRIVE_API}/files?fields=id`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, mimeType: FOLDER_MIME }),
+    body: JSON.stringify({ name, mimeType: FOLDER_MIME, ...(parentId ? { parents: [parentId] } : {}) }),
   });
   const body = (await created.json()) as { id?: string };
   if (!body.id) throw new DriveError("Drive did not return the folder id");

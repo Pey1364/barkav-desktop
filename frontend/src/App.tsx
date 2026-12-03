@@ -1,3 +1,4 @@
+import { ReviewScreen } from "./review/ReviewScreen";
 import { ShareConfirm } from "./share/ShareConfirm";
 import { useShare } from "./share/useShare";
 import type { DocumentDraft } from "./sync/service";
@@ -5,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CaptureFlow, type CaptureResult } from "./capture/CaptureFlow";
 import { DailyReportSheet, type DailyReport } from "./capture/DailyReportSheet";
 import { DocumentsList } from "./documents/DocumentsList";
-import { sampleItems, type FieldItem } from "./data/sample";
+import type { FieldItem } from "./data/sample";
 import { accessToken, preloadGoogle } from "./drive/gis";
 import { CameraIcon, GearIcon, ReceiptIcon, ReportIcon } from "./icons";
 import { withTimeout } from "./lib/async";
@@ -19,7 +20,7 @@ import { queuedDocuments, retryOutbox } from "./queue/outbox";
 import { isNativeApp } from "./native/camera";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
-type Tab = "documents" | "reports" | "settings";
+type Tab = "documents" | "review" | "reports" | "settings";
 
 const SIGN_IN_WAIT_MS = 120_000;
 const UPLOAD_WAIT_MS = 300_000;
@@ -45,8 +46,7 @@ export function App() {
   const [passphrase, setPassphrase] = useState<string | null>(null);
   const [passphraseDraft, setPassphraseDraft] = useState("");
   const [connected, setConnected] = useState(false);
-  const [sample, setSample] = useState(true);
-  const [items, setItems] = useState<FieldItem[]>(() => sampleItems());
+  const [items, setItems] = useState<FieldItem[]>([]);
   const [reports, setReports] = useState<DailyReport[]>([]);
   const [capture, setCapture] = useState<{ editing: FieldItem | null } | null>(null);
   const [dailyOpen, setDailyOpen] = useState(false);
@@ -96,7 +96,6 @@ export function App() {
       const state = await loadInbox(pass);
       setItems(state.items);
       setReports(state.reports);
-      setSample(false);
       if (state.failed > 0) setToast(`${toFa(state.failed)} فایل باز نشد. عبارت عبور را بررسی کن.`);
     } catch (error) {
       setToast(`فهرست خوانده نشد: ${messageOf(error)}`);
@@ -217,8 +216,7 @@ export function App() {
               }
             : undefined,
         };
-        setItems((current) => (sample ? [item] : [item, ...current]));
-        setSample(false);
+        setItems((current) => [item, ...current]);
         setCapture(null);
         setDialog(
           result.mode === "quick"
@@ -252,9 +250,9 @@ export function App() {
       await sendDocument(pass, draft, setProgress);
       const queue = await queuedDocuments();
       const entry = queue.find(item => item.name === `${draft.id}.json`);
-      const item: FieldItem = { id: draft.id, caption: draft.caption, receivedAt: new Date().toISOString(), mode: draft.mode, status: "pending", photos: draft.photos.length, queueStatus: entry ? (entry.attempts ? "retry" : "waiting") : undefined };
-      setItems(current => sample ? [item] : [item, ...current]);
-      setSample(false); setShared(null); setTab("documents");
+      const item: FieldItem = { id: draft.id, caption: draft.caption, receivedAt: new Date().toISOString(), mode: draft.mode, status: draft.entry ? "review" : "pending", photos: draft.photos.length, queueStatus: entry ? (entry.attempts ? "retry" : "waiting") : undefined };
+      setItems(current => [item, ...current]);
+      setShared(null); setTab("documents");
     } catch (error) { setToast(`ارسال انجام نشد: ${messageOf(error)}`); }
     finally { setBusy(false); setProgress(null); }
   }
@@ -340,18 +338,13 @@ export function App() {
         <>
           <section className="glass hero">
             <p className="kicker">{persianLongDate()}</p>
-            <button className="btn-primary" type="button" disabled={busy} onClick={() => setCapture({ editing: null })}>
+            <button className="btn-primary" type="button" disabled={busy} onClick={() => { setShareNeedsPass(true); setShared({ id: crypto.randomUUID(), mode: "quick", caption: "", photos: [], source: "manual" }); }}>
               <CameraIcon /> ثبت سند جدید
             </button>
           </section>
 
-          {sample && (
-            <p className="empty">نمایشی. برای دیدن سندهای واقعی، از تنظیمات وارد Google شو و عبارت عبور را ذخیره کن.</p>
-          )}
-
           <DocumentsList
             items={items}
-            sample={sample}
             busy={busy}
             onEdit={(item) => setCapture({ editing: item })}
             onDelete={(item) => setDeleteTarget(item)}
@@ -360,6 +353,7 @@ export function App() {
         </>
       )}
 
+      {tab === "review" && <ReviewScreen passphrase={passphrase} />}
       {tab === "reports" && (
         <>
           <section className="glass hero">
@@ -451,6 +445,7 @@ export function App() {
             <ReceiptIcon />
             سندها
           </button>
+          <button type="button" className={tab === "review" ? "on" : ""} onClick={() => setTab("review")}><ReceiptIcon />در دست بررسی</button>
           <button type="button" className={tab === "reports" ? "on" : ""} onClick={() => setTab("reports")}>
             <ReportIcon />
             گزارش روزانه

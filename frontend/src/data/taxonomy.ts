@@ -10,8 +10,8 @@ export const TRANSACTION_TITLES = [
   "ورودی",
   "خروجی",
   "یادداشت",
-  "خرید زمین",
   "حقوق مدیر پروژه",
+  "خرید زمین",
 ] as const;
 
 export const PAYMENT_METHODS = ["نقدی", "واریز بانکی", "کارت/کارتخوان", "چک", "سایر"] as const;

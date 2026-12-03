@@ -22,6 +22,12 @@ describe("projects", () => {
     expect(() => parseProjects({ ...value, version: 2 })).toThrow();
     expect(() => parseProjects({ ...value, projects: [value.projects[0], value.projects[0]] })).toThrow();
   });
+  it("preserves optional phases and rejects malformed subphases", () => {
+    const project = { id: "12345678", name: "پروژه", phases: [{ id: "p1", name: "فاز", subphases: [{ id: "s1", name: "زیرفاز" }] }] };
+    expect(cacheProjects({ ...value, projects: [project] })).toEqual([project]);
+    expect(cachedProjects()).toEqual([project]);
+    expect(() => parseProjects({ ...value, projects: [{ ...project, phases: [{ id: "p", name: "فاز", subphases: [{}] }] }] })).toThrow();
+  });
   it("orders projects by most recent use", () => {
     cacheProjects(value);
     rememberProject("b");
