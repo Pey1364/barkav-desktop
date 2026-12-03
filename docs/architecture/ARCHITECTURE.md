@@ -56,3 +56,5 @@ flowchart LR
 - تصمیم یک کلاینت OAuth برای هر دو در ADR-0004 ثبت شده است.
 - FD-07 (PWA گوشی) ارسال سند، گزارش و تصمیم را به Drive و خواندن فهرست را با رمزنگاری در مرورگر دارد (ADR-0008). ورود واقعی Google و تست روی گوشی و صفحه‌ی وب دسکتاپ مانده‌اند.
 - اتصال به ۱۹.۱.۱ (FD-08) در مرحله‌ی سوم است و با تأیید جداگانه انجام می‌شود.
+
+- FD-15: Android native Google sign-in and Drive authorization; see ADR-0012 and Android setup instructions. Device verification pending.

@@ -1,5 +1,7 @@
 // Google sign-in in the browser (Google Identity Services, token model). The access token lives
 // only in memory and lasts about an hour; a silent request renews it when Google already allows it.
+import { Capacitor } from "@capacitor/core";
+import { nativeAccessToken } from "../native/googleAuth";
 import { DRIVE_SCOPE, GOOGLE_CLIENT_ID } from "../config";
 
 interface TokenResponse {
@@ -55,7 +57,7 @@ function loadGis(): Promise<void> {
 
 /** Load Google's script early, so the sign-in window can open on the user's tap. */
 export function preloadGoogle(): void {
-  loadGis().catch(() => undefined);
+  if (!Capacitor.isNativePlatform()) loadGis().catch(() => undefined);
 }
 
 /**
@@ -63,6 +65,7 @@ export function preloadGoogle(): void {
  * a silent request only succeeds when the user already allowed this app.
  */
 export async function accessToken(interactive: boolean): Promise<string> {
+  if (Capacitor.isNativePlatform()) return nativeAccessToken(interactive);
   if (cached && Date.now() < cached.expiresAt - REFRESH_MARGIN_MS) return cached.token;
   await loadGis();
   const google = window.google;

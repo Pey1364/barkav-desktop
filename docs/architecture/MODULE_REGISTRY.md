@@ -25,3 +25,5 @@
 - شناسه‌ی جدید = پیشوند `FD-` و شماره‌ی بعدی (یا پسوند حرفی برای بخشی از یک ماژول، مثل `FD-06a`).
 - شناسه در سرآیند فایل و در پیام کامیت می‌آید.
 - هر تغییر این فهرست و `ARCHITECTURE.md` را به‌روز می‌کند.
+
+| FD-15 | Android Google sign-in | `frontend/src/native/googleAuth.ts`, `frontend/android/app/src/main/java/ir/barkav/field/GoogleAuthPlugin.java`, `frontend/tests/googleAuth.test.ts`, `docs/decisions/ADR-0012-native-google-signin.md`, `docs/plans/ANDROID_GOOGLE_SIGNIN_SETUP.md` | Native sign-in and Drive authorization | Credential Manager, AuthorizationClient | googleAuth.test.ts | Device verification pending |
