@@ -5,6 +5,7 @@ const h = vi.hoisted(() => ({ values: [] as unknown[], index: 0 }));
 vi.mock("react", async () => ({ ...await vi.importActual<typeof import("react")>("react"), useId: () => "project", useEffect: (effect: () => unknown) => { effect(); }, useState: (initial: unknown) => { const i = h.index++; if (!(i in h.values)) h.values[i] = typeof initial === "function" ? (initial as () => unknown)() : initial; return [h.values[i], (value: unknown) => { h.values[i] = value; }]; } }));
 import { ShareConfirm } from "../src/share/ShareConfirm";
 import { ProjectPicker } from "../src/projects/ProjectPicker";
+import { DocumentsList } from "../src/documents/DocumentsList";
 function find(n: any, pred: (e: ReactElement<any>) => boolean): any { if (!n || typeof n !== "object") return; if (Array.isArray(n)) return n.map(x => find(x, pred)).find(Boolean); return pred(n) ? n : find(n.props?.children, pred); }
 beforeEach(() => { h.values = []; h.index = 0; const data = new Map<string,string>(); vi.stubGlobal("localStorage", {getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => data.set(k,v)}); });
 it("edits the caption, cancels and sends the selected project", () => {
@@ -19,6 +20,15 @@ it("edits the caption, cancels and sends the selected project", () => {
  find(v, e => e.type === "textarea").props.onChange({target:{value:"شرح تازه"}});
  v = render(); find(v, e => e.type === "button" && e.props.children === "ارسال").props.onClick();
  expect(onSend).toHaveBeenCalledWith(expect.objectContaining({projectId:"p2", projectName:"پروژه", source:"share", caption:"شرح تازه"}));
+});
+
+it("shows the individual queue state in the document list", () => {
+ const base = {id:"a", caption:"متن", receivedAt:"2026-01-01T00:00:00Z", mode:"quick" as const, status:"pending" as const, photos:0};
+ const props = {sample:false, busy:false, onEdit:vi.fn(), onDelete:vi.fn(), onDecide:vi.fn()};
+ h.index = 0;
+ const view = DocumentsList({...props, items:[{...base, queueStatus:"waiting"}, {...base, id:"b", queueStatus:"retry"}]});
+ expect(find(view, e => e.type === "small" && e.props.children === "در صف ارسال")).toBeTruthy();
+ expect(find(view, e => e.type === "small" && e.props.children === "ارسال نشد، دوباره تلاش می‌شود")).toBeTruthy();
 });
 
 it("preselects the most recently used project", () => {

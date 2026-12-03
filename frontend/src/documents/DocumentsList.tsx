@@ -56,6 +56,7 @@ export function DocumentsList({ items, sample, busy, onEdit, onDelete, onDecide 
               <small>
                 {toFa(timeOf(item.receivedAt))} · {labelOf(item)} · {toFa(item.photos)} عکس
               </small>
+              {item.queueStatus && <small>{item.queueStatus === "waiting" ? "در صف ارسال" : "ارسال نشد، دوباره تلاش می‌شود"}</small>}
               {item.review && (
                 <small>
                   {item.review.title}
