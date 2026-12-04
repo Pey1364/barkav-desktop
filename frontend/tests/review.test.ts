@@ -15,4 +15,5 @@ it("parses a sealed project list and writes a sealed decision", async () => {
  expect(put.mock.calls[0][0]).toBe("review/12345678/decisions");
  expect(await open(put.mock.calls[0][2], "test passphrase")).toMatchObject({item_id:"item", decision:"approve", entry});
  expect(() => parsePending({version:1,items:[{...item,attachment_names:[3]}]})).toThrow();
+ expect(() => parsePending({version:1,items:[{...item,sub_type:3}]})).toThrow();
 });

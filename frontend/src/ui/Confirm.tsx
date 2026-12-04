@@ -13,7 +13,7 @@ export function ConfirmDialog({ title, lines, onClose }: Props) {
         {lines.map((line) => (
           <p key={line}>{line}</p>
         ))}
-        <button className="btn-primary" type="button" onClick={onClose}>
+        <button className="btn-primary" type="button" title="بستن این پیام" aria-description="بستن این پیام" onClick={onClose}>
           باشه
         </button>
       </div>
@@ -41,10 +41,10 @@ export function ConfirmAction({ title, lines, confirmLabel, danger, busy, onConf
           <p key={line}>{line}</p>
         ))}
         <div className="actions">
-          <button className={danger ? "btn-danger" : "btn-primary"} type="button" disabled={busy} onClick={onConfirm}>
+          <button className={danger ? "btn-danger" : "btn-primary"} type="button" title="تأیید این کار" aria-description="تأیید این کار" disabled={busy} onClick={onConfirm}>
             {busy ? "در حال انجام…" : confirmLabel}
           </button>
-          <button className="btn-ghost" type="button" disabled={busy} onClick={onCancel}>
+          <button className="btn-ghost" type="button" title="انصراف و بازگشت" aria-description="انصراف و بازگشت" disabled={busy} onClick={onCancel}>
             انصراف
           </button>
         </div>

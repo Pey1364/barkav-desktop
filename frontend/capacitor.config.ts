@@ -4,7 +4,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 // androidScheme "https" keeps the app on a secure origin, as the browser version is.
 const config: CapacitorConfig = {
   appId: "ir.barkav.field",
-  appName: "BARKAV Field",
+  appName: "بارکاو فیلد",
   webDir: "dist",
   server: {
     androidScheme: "https",

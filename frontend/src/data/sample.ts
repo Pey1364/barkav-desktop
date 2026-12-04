@@ -19,6 +19,9 @@ export interface FieldItem {
   mode: "quick" | "detailed";
   status: ItemStatus;
   photos: number;
+  entry?: import("../sync/service").Entry;
+  projectId?: string;
+  projectName?: string;
   review?: ReviewInfo;
   queueStatus?: "waiting" | "retry";
   /** Set when a decision exists: from this phone, or published by the desktop (it wins). */

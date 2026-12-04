@@ -13,14 +13,14 @@ import { ShareConfirm } from "../src/share/ShareConfirm";
 function find(n: any, pred: (e: ReactElement<any>) => boolean): any { if (!n || typeof n !== "object") return; if (Array.isArray(n)) return n.map(x => find(x, pred)).find(Boolean); return pred(n) ? n : find(n.props?.children, pred); }
 const render = () => { h.index = 0; return ReviewScreen({passphrase: "test"}); };
 const tick = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
-const item = {id:"item", date:"2026-01-01", tx_type:"ورودی", text:"متن", status:"pending", attachment_names:[]};
+const item = {id:"item", date:"2026-01-01", tx_type:"ورودی", text:"متن", status:"pending", attachment_names:[], amount: 1250, wizard_fields: {"بابت": "نمونه"}};
 beforeEach(() => { h.values = []; h.load.mockReset(); h.send.mockReset(); });
 it("loads the chosen project, opens its item, and submits edited approval", async () => {
  h.load.mockResolvedValue([item]); h.send.mockResolvedValue(undefined);
  find(render(), e => e.type === ProjectPicker).props.onChange({id:"12345678", name:"پروژه"}); await tick();
  let view = render(); expect(find(view, e => e.type === "strong" && e.props.children === "ورودی")).toBeTruthy();
  find(view, e => e.type === "button" && !!find(e.props.children, x => x.type === "strong" && x.props.children === "ورودی")).props.onClick();
- view = render(); const dialog = find(view, e => e.type === ShareConfirm); expect(dialog.props.draft.entry.receipt_text).toBe("متن");
+ view = render(); const dialog = find(view, e => e.type === ShareConfirm); expect(dialog.props.draft.entry.receipt_text).toBe("متن"); expect(dialog.props.draft.entry.amount).toBe("1250"); expect(dialog.props.draft.entry.wizard_fields).toEqual({"بابت":"نمونه"});
  await dialog.props.onDecision({tx_type:"ورودی", receipt_text:"ویرایش"}, "approve");
  expect(h.send).toHaveBeenCalledWith("12345678", "test", "item", "approve", {tx_type:"ورودی", receipt_text:"ویرایش"});
  expect(find(render(), e => e.type === ShareConfirm)).toBeFalsy();

@@ -21,7 +21,7 @@ export interface ReviewInput {
   documentKind: "financial" | "non_financial";
 }
 
-export interface Entry { tx_type: string; phase_id?: string; phase_name?: string; subphase_id?: string; subphase_name?: string; receipt_text: string }
+export interface Entry { wizard_fields?: Record<string, string>; date?: string; amount?: string; tx_type: string; sub_type?: string; phase_id?: string; phase_name?: string; subphase_id?: string; subphase_name?: string; receipt_text: string }
 
 export interface DocumentDraft {
   id: string;
@@ -168,13 +168,17 @@ function itemFrom(payload: Payload, classification: Payload | undefined, edit: P
   const quick = payload.mode === "quick";
   const images = Array.isArray(payload.images_b64) ? payload.images_b64.length : 0;
   const reviewSource = edit?.review ?? classification ?? payload.review;
+  const entry = edit?.entry ?? payload.entry;
   return {
     id: String(payload.id),
     caption: String(edit?.caption ?? payload.caption ?? ""),
     receivedAt: String(payload.received_at),
     mode: quick ? "quick" : "detailed",
-    status: quick && !reviewSource && !payload.entry ? "pending" : "review",
+    status: quick && !reviewSource && !entry ? "pending" : "review",
     photos: images,
+    entry: entry && typeof entry === "object" ? entry as Entry : undefined,
+    projectId: typeof (edit?.project_id ?? payload.project_id) === "string" ? String(edit?.project_id ?? payload.project_id) : undefined,
+    projectName: typeof (edit?.project_name ?? payload.project_name) === "string" ? String(edit?.project_name ?? payload.project_name) : undefined,
     review: reviewFrom(reviewSource),
   };
 }
@@ -217,7 +221,7 @@ export async function loadInbox(passphrase: string): Promise<InboxState> {
         classifications.set(String(payload.item_id), (payload.review ?? {}) as Payload);
       } else if (payload.kind === "document_edit") {
         // Files come oldest first, so a later edit replaces an earlier one.
-        edits.set(String(payload.id), payload);
+        edits.set(String(payload.id), { ...edits.get(String(payload.id)), ...payload });
       } else if (payload.kind === "document_delete") {
         deleted.add(String(payload.id));
       } else if (payload.kind === "review_decision") {

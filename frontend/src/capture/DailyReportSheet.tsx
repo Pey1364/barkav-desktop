@@ -32,7 +32,7 @@ export function DailyReportSheet({ busy, onClose, onSave }: Props) {
       <div className="sheet">
         <div className="sheet-head">
           <h3>گزارش روزانه</h3>
-          <button className="icon-btn" type="button" aria-label="بستن" onClick={onClose}>
+          <button className="icon-btn" type="button" aria-label="بستن" title="بستن گزارش روزانه" aria-description="بستن گزارش روزانه" onClick={onClose}>
             <CloseIcon />
           </button>
         </div>
@@ -54,6 +54,7 @@ export function DailyReportSheet({ busy, onClose, onSave }: Props) {
               </option>
             ))}
           </select>
+          <small>فاز مربوط به فعالیت امروز را انتخاب کنید.</small>
         </div>
 
         <div className="field">
@@ -64,6 +65,8 @@ export function DailyReportSheet({ busy, onClose, onSave }: Props) {
                 key={item}
                 type="button"
                 role="radio"
+                title={`انتخاب آب‌وهوای ${item}`}
+                aria-description={`انتخاب آب‌وهوای ${item}`}
                 aria-checked={weather === item}
                 className={`chip${weather === item ? " on" : ""}`}
                 onClick={() => setWeather(item)}
@@ -72,6 +75,7 @@ export function DailyReportSheet({ busy, onClose, onSave }: Props) {
               </button>
             ))}
           </div>
+          <small>وضعیت آب‌وهوای امروز را انتخاب کنید.</small>
         </div>
 
         <div className="field">
@@ -88,6 +92,8 @@ export function DailyReportSheet({ busy, onClose, onSave }: Props) {
           <button
             className="btn-primary"
             type="button"
+            title="ارسال گزارش روزانه برای بررسی"
+            aria-description="ارسال گزارش روزانه برای بررسی"
             disabled={!body.trim() || busy}
             onClick={() =>
               onSave({
@@ -102,6 +108,7 @@ export function DailyReportSheet({ busy, onClose, onSave }: Props) {
           >
             {busy ? "در حال ارسال…" : "ثبت گزارش"}
           </button>
+          <small>برای ثبت، شرح گزارش را وارد کنید.</small>
         </div>
       </div>
     </div>

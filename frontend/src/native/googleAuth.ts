@@ -12,13 +12,30 @@ const messages: Record<string, string> = {
   NETWORK: "اتصال به Google برقرار نشد. اینترنت و خدمات Google Play را بررسی کن.",
   CONSENT: "اجازهٔ دسترسی به Drive داده نشده است. در تنظیمات وارد Google شو.",
 };
-export async function nativeAccessToken(interactive: boolean): Promise<string> {
+let cached: { token: string; expiresAt: number } | null = null;
+export function forgetNativeToken(): void { cached = null; }
+
+async function requestToken(interactive: boolean): Promise<string> {
   try {
     const result = await plugin.accessToken({ interactive, serverClientId: GOOGLE_CLIENT_ID });
     if (!result.token) throw new Error("CONSENT");
     return result.token;
   } catch (error) {
     const e = error as { code?: string; message?: string };
-    throw new Error(messages[e.code ?? ""] ?? messages[e.message ?? ""] ?? messages.NETWORK);
+    const code = e.code ?? e.message ?? "NETWORK";
+    throw Object.assign(new Error(messages[code] ?? messages.NETWORK), { code });
   }
+}
+
+// The Android API does not expose an expiry; renew conservatively before the usual one-hour lifetime.
+export async function nativeAccessToken(interactive: boolean): Promise<string> {
+  if (cached && Date.now() < cached.expiresAt) return cached.token;
+  let token: string;
+  try { token = await requestToken(false); }
+  catch (error) {
+    if (!interactive || (error as {code?: string}).code !== "CONSENT") throw error;
+    token = await requestToken(true);
+  }
+  cached = { token, expiresAt: Date.now() + 45 * 60_000 };
+  return token;
 }
