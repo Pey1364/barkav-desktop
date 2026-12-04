@@ -1,7 +1,8 @@
 import { ReviewScreen } from "./review/ReviewScreen";
 import { ShareConfirm } from "./share/ShareConfirm";
 import { useShare } from "./share/useShare";
-import type { DocumentDraft } from "./sync/service";
+import type { DocumentDraft, Entry } from "./sync/service";
+import type { Project } from "./projects/projects";
 import { useCallback, useEffect, useState } from "react";
 import { DailyReportSheet, type DailyReport } from "./capture/DailyReportSheet";
 import { DocumentsList } from "./documents/DocumentsList";
@@ -47,6 +48,7 @@ export function App() {
   const [items, setItems] = useState<FieldItem[]>([]);
   const [reports, setReports] = useState<DailyReport[]>([]);
   const [editTarget, setEditTarget] = useState<FieldItem | null>(null);
+  const [wizardTarget, setWizardTarget] = useState<FieldItem | null>(null);
   const [dailyOpen, setDailyOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<FieldItem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -228,19 +230,21 @@ export function App() {
     }
   }
 
-  async function decide(item: FieldItem, decision: "approve" | "reject") {
+  async function decide(item: FieldItem, decision: "approve" | "reject", entry: Entry, project: Project | null | undefined) {
     const pass = requirePassphrase();
     if (!pass) return;
     setBusy(true);
     setProgress("ارسال تصمیم…");
     try {
       await withTimeout(accessToken(true), SIGN_IN_WAIT_MS, SIGN_IN_FAILED);
+      await withTimeout(sendEdit(pass, item.id, entry.receipt_text, undefined, { entry, projectId: project?.id, projectName: project?.name }), UPLOAD_WAIT_MS, UPLOAD_TOO_SLOW);
       await withTimeout(sendDecision(pass, item.id, decision), UPLOAD_WAIT_MS, UPLOAD_TOO_SLOW);
       setItems((current) =>
         current.map((existing) =>
-          existing.id === item.id ? { ...existing, status: "decided", decision, decidedBy: "phone" } : existing,
+          existing.id === item.id ? { ...existing, caption: entry.receipt_text, entry, projectId: project?.id, projectName: project?.name, status: "decided", decision, decidedBy: "phone" } : existing,
         ),
       );
+      setWizardTarget(null);
       setDialog({
         title: decision === "approve" ? "تأیید ثبت شد" : "رد ثبت شد",
         lines: [`${item.caption || "سند"} ${decision === "approve" ? "تأیید" : "رد"} شد.`, "دسکتاپ بعد از خواندن، همین وضعیت را نشان می‌دهد."],
@@ -300,7 +304,7 @@ export function App() {
             busy={busy}
             onEdit={(item) => setEditTarget(item)}
             onDelete={(item) => setDeleteTarget(item)}
-            onDecide={decide}
+            onWizard={(item) => { if (requirePassphrase()) setWizardTarget(item); }}
           />
         </>
       )}
@@ -408,6 +412,10 @@ export function App() {
           </button>
         </div>
       </nav>
+
+      {wizardTarget && passphrase && (
+        <ShareConfirm key={`wizard-${wizardTarget.id}`} draft={{ id: wizardTarget.id, mode: wizardTarget.mode, caption: wizardTarget.caption, entry: wizardTarget.entry, projectId: wizardTarget.projectId, projectName: wizardTarget.projectName, photos: [] }} passphrase={passphrase} busy={busy} onCancel={() => setWizardTarget(null)} onSend={() => {}} onDecision={(entry, decision, project) => decide(wizardTarget, decision, entry, project)} />
+      )}
 
       {editTarget && passphrase && (
         <ShareConfirm key={`edit-${editTarget.id}`} draft={{ id: editTarget.id, mode: "detailed", caption: editTarget.caption, entry: editTarget.entry, projectId: editTarget.projectId, projectName: editTarget.projectName, photos: [] }} passphrase={passphrase} busy={busy} onCancel={() => setEditTarget(null)} onSend={submitEdit} />

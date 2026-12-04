@@ -18,11 +18,11 @@ interface Props {
   busy: boolean;
   onEdit: (item: FieldItem) => void;
   onDelete: (item: FieldItem) => void;
-  onDecide: (item: FieldItem, decision: "approve" | "reject") => void;
+  onWizard: (item: FieldItem) => void;
 }
 
 /** The registered documents, filtered by where they are. Each item can be edited, deleted or decided. */
-export function DocumentsList({ items, busy, onEdit, onDelete, onDecide }: Props) {
+export function DocumentsList({ items, busy, onEdit, onDelete, onWizard }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const matches = (item: FieldItem, value: Filter) => value === "all" || item.status === value;
   const shown = items.filter((item) => matches(item, filter));
@@ -67,14 +67,9 @@ export function DocumentsList({ items, busy, onEdit, onDelete, onDecide }: Props
               )}
                 <div className="actions doc-actions">
                   {item.status === "review" && (
-                    <>
-                      <button className="btn-primary" type="button" title="تأیید این سند" aria-description="تأیید این سند" disabled={busy} onClick={() => onDecide(item, "approve")}>
-                        تأیید
-                      </button>
-                      <button className="btn-ghost" type="button" title="رد این سند" aria-description="رد این سند" disabled={busy} onClick={() => onDecide(item, "reject")}>
-                        رد
-                      </button>
-                    </>
+                    <button className="btn-primary" type="button" title="باز کردن ویزارد ثبت و تصمیم" aria-description="باز کردن ویزارد ثبت و تصمیم" disabled={busy} onClick={() => onWizard(item)}>
+                      ویزارد ثبت
+                    </button>
                   )}
                   <button className="btn-ghost" type="button" title="ویرایش یا تکمیل این سند" aria-description="ویرایش یا تکمیل این سند" disabled={busy} onClick={() => onEdit(item)}>
                     {item.status === "pending" ? "تکمیل" : "ویرایش"}
