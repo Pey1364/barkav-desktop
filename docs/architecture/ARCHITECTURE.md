@@ -105,3 +105,5 @@ FD-07 خلاصهٔ تصمیم را با نوع، تاریخ، مبلغ و فیل
 
 FD-07s: Review captures additional cheque and income branch answers; desktop step order, calculations and dependent choices remain incomplete.
 FD-07: Long-press hints also cover radio and checkbox roles; native select options and device verification remain incomplete.
+
+FD-07: دکمهٔ ویزارد ثبت در فهرست سندها همان فرم تصمیم FD-07s را باز می‌کند. ابتدا ویرایش و سپس تصمیم با پاکت‌های موجود ارسال می‌شوند؛ در صورت خطای تصمیم، فرم برای تلاش دوباره باز می‌ماند.
