@@ -3,12 +3,13 @@ import { open, seal } from "../crypto/envelope";
 import { getTransport, type Transport } from "../transport/transport";
 import type { Entry } from "./service";
 
-export interface PendingItem { id: string; date: string; tx_type: string; text: string; status: string; attachment_names: string[]; amount?: string | number; phase_id?: string; phase_name?: string; subphase_id?: string; subphase_name?: string }
+export interface PendingItem { id: string; date: string; tx_type: string; text: string; status: string; attachment_names: string[]; wizard_fields?: Record<string, string>; amount?: string | number; sub_type?: string; phase_id?: string; phase_name?: string; subphase_id?: string; subphase_name?: string }
 function path(code: string): string { if (!/^[0-9]{8}$/.test(code)) throw new Error("کد پروژه معتبر نیست."); return `review/${code}`; }
 export function parsePending(value: unknown): PendingItem[] {
   if (!value || typeof value !== "object" || (value as any).version !== 1 || !Array.isArray((value as any).items)) throw new Error("فهرست بررسی معتبر نیست.");
   return (value as any).items.map((item: any) => {
-    if (!item || ["id", "date", "tx_type", "text", "status"].some(k => typeof item[k] !== "string") || !item.id || !Array.isArray(item.attachment_names) || item.attachment_names.some((n: unknown) => typeof n !== "string") || ["phase_id", "phase_name", "subphase_id", "subphase_name"].some(k => item[k] !== undefined && typeof item[k] !== "string") || (item.amount !== undefined && typeof item.amount !== "string" && typeof item.amount !== "number")) throw new Error("فهرست بررسی معتبر نیست.");
+    if (!item || ["id", "date", "tx_type", "text", "status"].some(k => typeof item[k] !== "string") || !item.id || !Array.isArray(item.attachment_names) || item.attachment_names.some((n: unknown) => typeof n !== "string") || ["sub_type", "phase_id", "phase_name", "subphase_id", "subphase_name"].some(k => item[k] !== undefined && typeof item[k] !== "string") || (item.amount !== undefined && typeof item.amount !== "string" && typeof item.amount !== "number")) throw new Error("فهرست بررسی معتبر نیست.");
+    if (item.wizard_fields !== undefined && (!item.wizard_fields || typeof item.wizard_fields !== "object" || Array.isArray(item.wizard_fields) || Object.values(item.wizard_fields).some(v => typeof v !== "string"))) throw new Error("فهرست بررسی معتبر نیست.");
     return item as PendingItem;
   });
 }

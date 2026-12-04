@@ -60,6 +60,33 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  // A long press exposes existing button hints on touch screens without activating the button.
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    let timer: number | undefined;
+    let held: Element | null = null;
+    const cancel = () => { window.clearTimeout(timer); timer = undefined; };
+    const down = (event: PointerEvent) => {
+      if (event.pointerType !== "touch" || !(event.target instanceof Element)) return;
+      const button = event.target.closest<HTMLElement>("button, [role=radio], [role=checkbox]");
+      if (!button || button.matches(":disabled, [aria-disabled=true]")) return;
+      const hint = button.getAttribute("aria-description") || button.title || button.getAttribute("aria-label") || button.textContent?.trim();
+      if (!hint) return;
+      cancel(); held = null;
+      timer = window.setTimeout(() => { held = button; setToast(hint); }, 650);
+    };
+    const click = (event: MouseEvent) => {
+      if (held && event.target instanceof Node && held.contains(event.target)) { event.preventDefault(); event.stopPropagation(); }
+      held = null;
+    };
+    document.addEventListener("pointerdown", down);
+    document.addEventListener("pointerup", cancel);
+    document.addEventListener("pointercancel", cancel);
+    document.addEventListener("pointermove", cancel);
+    document.addEventListener("click", click, true);
+    return () => { cancel(); document.removeEventListener("pointerdown", down); document.removeEventListener("pointerup", cancel); document.removeEventListener("pointercancel", cancel); document.removeEventListener("pointermove", cancel); document.removeEventListener("click", click, true); };
+  }, []);
+
   // Load Google's script now, so a tap can open the sign-in window at once. Then try a silent sign-in.
   useEffect(() => {
     preloadGoogle();
@@ -151,6 +178,9 @@ export function App() {
       setItems((current) => current.map((item) => item.id !== draft.id ? item : {
         ...item,
         caption: entry.receipt_text,
+        entry,
+        projectId: draft.projectId,
+        projectName: draft.projectName,
         status: item.status === "decided" ? item.status : "review",
         review: { title: entry.tx_type, method: "", phase: entry.phase_name ?? "", eventDate: "", amount: "", kind: "" },
       }));
@@ -172,7 +202,7 @@ export function App() {
       await sendDocument(pass, draft, setProgress);
       const queue = await queuedDocuments();
       const entry = queue.find(item => item.name === `${draft.id}.json`);
-      const item: FieldItem = { id: draft.id, caption: draft.caption, receivedAt: new Date().toISOString(), mode: draft.mode, status: draft.entry ? "review" : "pending", photos: draft.photos.length, queueStatus: entry ? (entry.attempts ? "retry" : "waiting") : undefined };
+      const item: FieldItem = { id: draft.id, caption: draft.caption, entry: draft.entry, projectId: draft.projectId, projectName: draft.projectName, receivedAt: new Date().toISOString(), mode: draft.mode, status: draft.entry ? "review" : "pending", photos: draft.photos.length, queueStatus: entry ? (entry.attempts ? "retry" : "waiting") : undefined };
       setItems(current => [item, ...current]);
       setShared(null); setTab("documents");
     } catch (error) { setToast(`ارسال انجام نشد: ${messageOf(error)}`); }
@@ -260,7 +290,7 @@ export function App() {
         <>
           <section className="glass hero">
             <p className="kicker">{persianLongDate()}</p>
-            <button className="btn-primary" type="button" disabled={busy} onClick={() => { setShareNeedsPass(true); setShared({ id: crypto.randomUUID(), mode: "quick", caption: "", photos: [], source: "manual" }); }}>
+            <button className="btn-primary" type="button" title="ثبت دستی یک سند تازه با ویزارد" aria-description="ثبت دستی یک سند تازه با ویزارد" disabled={busy} onClick={() => { setShareNeedsPass(true); setShared({ id: crypto.randomUUID(), mode: "quick", caption: "", photos: [], source: "manual" }); }}>
               <CameraIcon /> ثبت سند جدید
             </button>
           </section>
@@ -280,7 +310,7 @@ export function App() {
         <>
           <section className="glass hero">
             <p className="kicker">{persianLongDate()}</p>
-            <button className="btn-primary" type="button" disabled={busy} onClick={() => setDailyOpen(true)}>
+            <button className="btn-primary" type="button" title="باز کردن فرم گزارش روزانه" aria-description="باز کردن فرم گزارش روزانه" disabled={busy} onClick={() => setDailyOpen(true)}>
               ثبت گزارش روزانه
             </button>
           </section>
@@ -313,12 +343,12 @@ export function App() {
               <p>{connected ? "به Google Drive وصل است." : "هنوز وصل نیست. برای ارسال و خواندن سندها لازم است."}</p>
             <div className="actions">
               {!connected && (
-                <button className="btn-primary" type="button" onClick={signIn}>
+                <button className="btn-primary" type="button" title="ورود با حساب Google برای اتصال به Drive" aria-description="ورود با حساب Google برای اتصال به Drive" onClick={signIn}>
                   ورود با Google
                 </button>
               )}
               {connected && passphrase && (
-                <button className="btn-ghost" type="button" onClick={() => passphrase && refresh(passphrase)}>
+                <button className="btn-ghost" type="button" title="دریافت دوبارهٔ فهرست سندها از Drive" aria-description="دریافت دوبارهٔ فهرست سندها از Drive" onClick={() => passphrase && refresh(passphrase)}>
                   به‌روزرسانی فهرست
                 </button>
               )}
@@ -344,7 +374,7 @@ export function App() {
                   onChange={(event) => setPassphraseDraft(event.target.value)}
                 />
                 <div className="actions">
-                  <button className="btn-primary" type="button" disabled={!passphraseDraft.trim()} onClick={saveTypedPassphrase}>
+                  <button className="btn-primary" type="button" title="ذخیرهٔ عبارت عبور فقط روی این گوشی" aria-description="ذخیرهٔ عبارت عبور فقط روی این گوشی" disabled={!passphraseDraft.trim()} onClick={saveTypedPassphrase}>
                     ذخیره روی این گوشی
                   </button>
                 </div>
@@ -352,7 +382,7 @@ export function App() {
             )}
             {passphrase && (
               <div className="actions">
-                <button className="btn-ghost" type="button" onClick={forgetPassphrase}>
+                <button className="btn-ghost" type="button" title="پاک کردن عبارت عبور از این گوشی" aria-description="پاک کردن عبارت عبور از این گوشی" onClick={forgetPassphrase}>
                   حذف از این گوشی
                 </button>
               </div>
@@ -363,16 +393,16 @@ export function App() {
 
       <nav className="tabs" aria-label="بخش‌ها">
         <div className="glass tabs-inner">
-          <button type="button" className={tab === "documents" ? "on" : ""} onClick={() => setTab("documents")}>
+          <button type="button" title="نمایش و مدیریت سندها" aria-description="نمایش و مدیریت سندها" className={tab === "documents" ? "on" : ""} onClick={() => setTab("documents")}>
             <ReceiptIcon />
             سندها
           </button>
-          <button type="button" className={tab === "review" ? "on" : ""} onClick={() => setTab("review")}><ReceiptIcon />در دست بررسی</button>
-          <button type="button" className={tab === "reports" ? "on" : ""} onClick={() => setTab("reports")}>
+          <button type="button" title="بازبینی سندهای پروژه" aria-description="بازبینی سندهای پروژه" className={tab === "review" ? "on" : ""} onClick={() => setTab("review")}><ReceiptIcon />در دست بررسی</button>
+          <button type="button" title="نمایش و ثبت گزارش روزانه" aria-description="نمایش و ثبت گزارش روزانه" className={tab === "reports" ? "on" : ""} onClick={() => setTab("reports")}>
             <ReportIcon />
             گزارش روزانه
           </button>
-          <button type="button" className={tab === "settings" ? "on" : ""} onClick={() => setTab("settings")}>
+          <button type="button" title="تنظیم اتصال و عبارت عبور" aria-description="تنظیم اتصال و عبارت عبور" className={tab === "settings" ? "on" : ""} onClick={() => setTab("settings")}>
             <GearIcon />
             تنظیمات
           </button>
@@ -380,7 +410,7 @@ export function App() {
       </nav>
 
       {editTarget && passphrase && (
-        <ShareConfirm key={`edit-${editTarget.id}`} draft={{ id: editTarget.id, mode: "detailed", caption: editTarget.caption, photos: [] }} passphrase={passphrase} busy={busy} onCancel={() => setEditTarget(null)} onSend={submitEdit} />
+        <ShareConfirm key={`edit-${editTarget.id}`} draft={{ id: editTarget.id, mode: "detailed", caption: editTarget.caption, entry: editTarget.entry, projectId: editTarget.projectId, projectName: editTarget.projectName, photos: [] }} passphrase={passphrase} busy={busy} onCancel={() => setEditTarget(null)} onSend={submitEdit} />
       )}
 
       {shared && (passphrase ? <ShareConfirm key={shared.id} draft={shared} passphrase={passphrase} busy={busy} onCancel={() => setShared(null)} onSend={submitShare} /> : shareNeedsPass ? <div className="sheet-backdrop" role="dialog"><div className="sheet"><p>برای ارسال ابتدا عبارت عبور را در تنظیمات وارد کن.</p><button className="btn-primary" onClick={() => { setTab("settings"); setShareNeedsPass(false); }}>تنظیمات</button><button className="btn-ghost" onClick={() => setShared(null)}>انصراف</button></div></div> : null)}

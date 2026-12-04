@@ -28,6 +28,12 @@ describe("projects", () => {
     expect(cachedProjects()).toEqual([project]);
     expect(() => parseProjects({ ...value, projects: [{ ...project, phases: [{ id: "p", name: "فاز", subphases: [{}] }] }] })).toThrow();
   });
+  it("accepts a published phase without subphases and does not invent any", () => {
+    const project = { id: "12345678", name: "پروژه", phases: [{ id: "p1", name: "فاز" }] };
+    expect(cacheProjects({ ...value, projects: [project] })[0].phases).toEqual([{ ...project.phases[0], subphases: [] }]);
+    expect(cachedProjects()[0].phases?.[0].subphases).toEqual([]);
+    expect(() => parseProjects({ ...value, projects: [{ ...project, phases: [{ ...project.phases[0], subphases: null }] }] })).toThrow();
+  });
   it("orders projects by most recent use", () => {
     cacheProjects(value);
     rememberProject("b");

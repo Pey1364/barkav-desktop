@@ -195,6 +195,10 @@ describe("phone edit and delete against Drive", () => {
     const [item] = (await loadInbox(PASS)).items;
 
     expect(item.caption).toBe("متن رسید");
+    expect(item).toMatchObject({status: "review", entry, projectId: "12345678", projectName: "پروژه"});
+    await sendEdit(PASS, "doc-wiz", "شرح تازه");
+    const [later] = (await loadInbox(PASS)).items;
+    expect(later).toMatchObject({caption: "شرح تازه", entry, projectId: "12345678"});
   });
 
   it("hides a deleted document from the list", async () => {
@@ -237,4 +241,13 @@ describe("document v2", () => {
     await expect(sendDocument(PASS, {id: "large", mode: "quick", caption: "", photos: [], files: [pdf]})).rejects.toThrow("۱۵ مگابایت");
     expect(drive.files.size).toBe(0);
   });
+});
+
+// FD-07s: the encrypted upload preserves every selected desktop title and subtype.
+import { TRANSACTION_TITLES, TRANSACTION_SUBTYPES } from "../src/data/taxonomy";
+it.each(TRANSACTION_TITLES)("seals selected type %s", async tx_type => {
+  const entry = {tx_type, sub_type: TRANSACTION_SUBTYPES[tx_type][0], receipt_text: "synthetic"};
+  await sendDocument(PASS, {id: "type", mode: "quick", caption: "synthetic", photos: [], entry});
+  const payload = await open([...drive.files.values()][0].bytes, PASS);
+  expect(payload.entry).toEqual(entry);
 });

@@ -57,8 +57,8 @@ export function parseProjects(value: unknown): Project[] {
     if (project.phases !== undefined) {
       if (!Array.isArray(project.phases)) throw new Error("فهرست فازها معتبر نیست.");
       phases = project.phases.map((phase: Phase) => {
-        if (!phase || typeof phase.id !== "string" || !phase.id.trim() || typeof phase.name !== "string" || !phase.name.trim() || !Array.isArray(phase.subphases)) throw new Error("فهرست فازها معتبر نیست.");
-        return { id: phase.id, name: phase.name, subphases: phase.subphases.map((sub: Subphase) => {
+        if (!phase || typeof phase.id !== "string" || !phase.id.trim() || typeof phase.name !== "string" || !phase.name.trim() || (phase.subphases !== undefined && !Array.isArray(phase.subphases))) throw new Error("فهرست فازها معتبر نیست.");
+        return { id: phase.id, name: phase.name, subphases: (phase.subphases ?? []).map((sub: Subphase) => {
           if (!sub || typeof sub.id !== "string" || !sub.id.trim() || typeof sub.name !== "string" || !sub.name.trim()) throw new Error("فهرست زیرفازها معتبر نیست.");
           return { id: sub.id, name: sub.name };
         }) };

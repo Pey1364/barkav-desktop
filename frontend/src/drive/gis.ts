@@ -1,7 +1,7 @@
 // Google sign-in in the browser (Google Identity Services, token model). The access token lives
 // only in memory and lasts about an hour; a silent request renews it when Google already allows it.
 import { Capacitor } from "@capacitor/core";
-import { nativeAccessToken } from "../native/googleAuth";
+import { forgetNativeToken, nativeAccessToken } from "../native/googleAuth";
 import { DRIVE_SCOPE, GOOGLE_CLIENT_ID } from "../config";
 
 interface TokenResponse {
@@ -92,4 +92,5 @@ export async function accessToken(interactive: boolean): Promise<string> {
 /** Forget the token in memory (sign out on this page). */
 export function forgetToken(): void {
   cached = null;
+  forgetNativeToken();
 }

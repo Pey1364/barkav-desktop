@@ -2,6 +2,8 @@
 
 BARKAV Field پروژه‌ی جدا برای ثبت رسید و گزارش روزانه از گوشی است. داده‌ها از گوشی به یک پوشه‌ی ابری رمزشده می‌روند و برنامه‌ی دسکتاپ (وقتی باز شود) آن‌ها را می‌خواند و در دیتابیس خودش ذخیره می‌کند. دیتابیس ۱۹.۱.۱ در این پروژه نیست و هیچ تغییری در ۱۹.۱.۱ انجام نمی‌شود.
 
+در فرم گزارش روزانه، راهنمای قابل مشاهده برای انتخاب فاز و آب‌وهوا و شرط ثبت شرح نمایش داده می‌شود؛ دکمه‌های آب‌وهوا توضیح دسترس‌پذیر نیز دارند.
+
 فهرست کامل ماژول‌ها: [MODULE_REGISTRY.md](MODULE_REGISTRY.md). قرارداد فایل رمزشده: [FIELD_ENVELOPE_V1.md](../contracts/FIELD_ENVELOPE_V1.md). تصمیم‌ها: [پوشه‌ی decisions](../decisions/).
 
 ## جریان داده
@@ -66,8 +68,40 @@ flowchart LR
 
 برای ثبت آفلاین، سند جدید پیش از ورود Google به `sendDocument` سپرده می‌شود. فهرست هنگام آغاز برنامه بارگذاری و وضعیت ردیف‌ها با رویداد `barkav-outbox-change` به‌روز می‌شود. صف فقط بایت پاکت و فرادادهٔ تلاش را نگه می‌دارد؛ عبارت عبور در آن ذخیره نمی‌شود. عبارت عبور در اندروید با کلید Android Keystore رمزگذاری و در مرورگر فقط در نشست نگهداری می‌شود؛ مقدار قدیمی پس از انتقال موفق از localStorage حذف می‌شود.
 اگر نتیجهٔ آپلود نامشخص باشد و همان سند در Drive و صف دیده شود، فهرست یک ردیف با وضعیت صف نشان می‌دهد تا تلاش مجدد به پایان برسد.
+
+در بررسی گوشی، FD-07s پاسخ‌های شاخهٔ تسهیلات را نیز به صورت `wizard_fields` حفظ می‌کند. ترتیب مراحل، محاسبات و اعتبارسنجی دسکتاپ در این شاخه هنوز پیاده‌سازی نشده‌اند.
+تاریخ مشترک و تاریخ اختصاصی یادداشت در شاخه‌های دارای تاریخ هنگام ویرایش همگام می‌شوند.
 اگر تلاش مجدد چند فایل با `client_id` یکسان در Drive بسازد، فهرست گوشی آن‌ها را یک سند نشان می‌دهد؛ دریافت دسکتاپ نیز شناسهٔ تکراری را نادیده می‌گیرد.
 
 FD-07s uses a shared phone transaction wizard for manual and shared submissions. The additive `entry` payload is documented in FIELD_ENVELOPE_V2. FD-23 and FD-24 read the project review feed and send sealed decisions as described in FIELD_REVIEW_V1; desktop publishing and decision consumption are future work. A failed decision keeps the editor open for retry, and stale project responses are discarded.
 
 FD-07s preserves review phase names when a published item has no matching catalog ID; matching names are resolved to project phase IDs. Device and live Drive verification remain outstanding.
+
+FD-07p confirms explicit project selections and additions. FD-07s permits an empty subphase. Android launcher and Share labels use the Persian product names.
+FD-21 attempts silent Android authorization first and caches the access token in memory for at most 45 minutes because the native result does not provide an expiry; interactive authorization is reserved for missing consent.
+FD-07s offers the 19.2.0 wizard transaction subtype lists and sends an optional additive `entry.sub_type`.
+
+FD-07s uses published phase choices when available and the 32 canonical phase names otherwise. The fallback currently has no subphase catalog; desktop subphases are project-budget driven.
+
+FD-24 carries the optional pending amount into the review editor and decision entry; desktop consumption remains unverified.
+
+FD-07s preserves the selected subtype when the user taps the same transaction title again; changing the title clears the subtype.
+
+FD-24 carries the pending date into the editable decision entry; calendar interpretation and desktop consumption remain unverified.
+
+FD-07s: انتخاب فاز و زیر فاز اختیاری در ویزارد ثبت، راهنمای متنی و دسترس‌پذیر دارد؛ راهنمای کل برنامه هنوز به بازبینی نیاز دارد.
+
+
+FD-07s: فیلدهای بازبینی سه شاخهٔ هزینهٔ نقدی، حقوق مدیر پروژه و خرید زمین به صورت افزایشی در `wizard_fields` نگهداری می‌شوند؛ همسانی محاسبات و گزینه‌های دسکتاپ هنوز تأیید نشده است.
+
+FD-07s اجازه می‌دهد مورد بازبینی بدون متن رسید رد شود؛ تأیید همچنان به متن نیاز دارد. دکمه‌های پیمایش اصلی FD-07 توضیح دسترس‌پذیر دارند.
+
+FD-07 و FD-07s اطلاعات تراکنش و پروژهٔ سند را هنگام خواندن و بازکردن ویرایش حفظ می‌کنند؛ ویرایش بعدی شرح نیز اطلاعات ویزارد قبلی را حذف نمی‌کند.
+FD-07p در انتخاب و افزودن پروژه راهنمای متنی قابل مشاهده و توضیح دسترس‌پذیر نمایش می‌دهد.
+
+FD-07 خلاصهٔ تصمیم را با نوع، تاریخ، مبلغ و فیلدهای پرشده نشان می‌دهد. برای دکمه‌های لمسی، نگه‌داشتن دکمه راهنمای آن را نمایش می‌دهد و از اجرای همان فشار جلوگیری می‌کند؛ راهنمای همهٔ گزینه‌های انتخابگر و آزمون گوشی هنوز تکمیل نشده است.
+
+
+
+FD-07s: Review captures additional cheque and income branch answers; desktop step order, calculations and dependent choices remain incomplete.
+FD-07: Long-press hints also cover radio and checkbox roles; native select options and device verification remain incomplete.

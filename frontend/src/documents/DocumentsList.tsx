@@ -35,6 +35,7 @@ export function DocumentsList({ items, busy, onEdit, onDelete, onDecide }: Props
             key={option.value}
             type="button"
             role="radio"
+            title={`نمایش سندهای ${option.label}`} aria-description={`نمایش سندهای ${option.label}`}
             aria-checked={filter === option.value}
             className={`chip${filter === option.value ? " on" : ""}`}
             onClick={() => setFilter(option.value)}
@@ -67,18 +68,18 @@ export function DocumentsList({ items, busy, onEdit, onDelete, onDecide }: Props
                 <div className="actions doc-actions">
                   {item.status === "review" && (
                     <>
-                      <button className="btn-primary" type="button" disabled={busy} onClick={() => onDecide(item, "approve")}>
+                      <button className="btn-primary" type="button" title="تأیید این سند" aria-description="تأیید این سند" disabled={busy} onClick={() => onDecide(item, "approve")}>
                         تأیید
                       </button>
-                      <button className="btn-ghost" type="button" disabled={busy} onClick={() => onDecide(item, "reject")}>
+                      <button className="btn-ghost" type="button" title="رد این سند" aria-description="رد این سند" disabled={busy} onClick={() => onDecide(item, "reject")}>
                         رد
                       </button>
                     </>
                   )}
-                  <button className="btn-ghost" type="button" disabled={busy} onClick={() => onEdit(item)}>
+                  <button className="btn-ghost" type="button" title="ویرایش یا تکمیل این سند" aria-description="ویرایش یا تکمیل این سند" disabled={busy} onClick={() => onEdit(item)}>
                     {item.status === "pending" ? "تکمیل" : "ویرایش"}
                   </button>
-                  <button className="btn-ghost danger" type="button" disabled={busy} onClick={() => onDelete(item)}>
+                  <button className="btn-ghost danger" type="button" title="حذف این سند" aria-description="حذف این سند" disabled={busy} onClick={() => onDelete(item)}>
                     حذف
                   </button>
                 </div>

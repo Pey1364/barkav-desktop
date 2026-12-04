@@ -31,3 +31,12 @@ export const CONSTRUCTION_PHASES = PHASE_NAMES.map(
 );
 
 export const WEATHER_OPTIONS = ["آفتابی", "ابری", "بارانی", "برفی", "بادی", "مه‌آلود"] as const;
+
+// FD-07s: copied from 19.2.0 data-entry-wizard/v1911/common.ts TYPES.
+export const TRANSACTION_SUBTYPES: Record<string, readonly string[]> = {
+  "هزینه ساخت": ["نقدی", "چک"],
+  "ورودی": ["تسهیلات", "فروش", "شرکا/قرض", "ورودی از پروژه دیگر", "سایر"],
+  "خروجی": ["اقساط", "پروژه دیگر", "سایر"],
+  "یادداشت": ["تقویم کارگاهی", "گزارش روزانه", "داکیومنت", "یادآوری", "یادداشت", "اطلاع‌رسانی", "فاکتور"],
+  "حقوق مدیر پروژه": ["نقدی"], "خرید زمین": ["خرید زمین"],
+};
