@@ -24,6 +24,12 @@ export async function enqueue(clientId: string, name: string, bytes: Uint8Array)
     if (!(await queuedDocuments()).some(x => x.clientId === clientId)) throw new Error("ذخیره در صف ارسال انجام نشد.");
   }); changed();
 }
+/** Replaces the sealed bytes of a queued document (used when the passphrase changes). */
+export async function replaceQueued(clientId: string, bytes: Uint8Array): Promise<void> {
+  const current = (await queuedDocuments()).find(item => item.clientId === clientId);
+  if (current) await transaction("readwrite", s => s.put({ ...current, bytes }));
+  changed();
+}
 let running: Promise<void> | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 export function retryOutbox(force = false, interactive = false): Promise<void> {

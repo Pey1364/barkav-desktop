@@ -43,7 +43,7 @@ export function GearIcon(): ReactElement {
   return (
     <svg {...base}>
       <circle cx="12" cy="12" r="3" />
-      <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
+      <path d="M10 2h4l.6 2.5 2 .8 2.2-1.3 2.8 2.8-1.3 2.2.8 2L23 11v4l-2.5.6-.8 2 1.3 2.2-2.8 2.8-2.2-1.3-2 .8L14 24h-4l-.6-2.5-2-.8-2.2 1.3-2.8-2.8 1.3-2.2-.8-2L1 15v-4l2.5-.6.8-2L3 6.2l2.8-2.8L8 4.7l2-.8z" transform="translate(0 -1)" />
     </svg>
   );
 }
@@ -86,6 +86,39 @@ export function DesktopIcon(): ReactElement {
     <svg {...base}>
       <rect x="3" y="4" width="18" height="12" rx="2" />
       <path d="M9 20h6M12 16v4" />
+    </svg>
+  );
+}
+
+export function UserIcon(): ReactElement {
+  return (
+    <svg {...base}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" />
+    </svg>
+  );
+}
+
+export function HomeIcon(): ReactElement {
+  return (
+    <svg {...base}>
+      <path d="M3 11 12 3l9 8M5 10v10h14V10" />
+    </svg>
+  );
+}
+
+export function ListIcon(): ReactElement {
+  return (
+    <svg {...base}>
+      <path d="M4 6h16M4 12h16M4 18h16" />
+    </svg>
+  );
+}
+
+export function CheckListIcon(): ReactElement {
+  return (
+    <svg {...base}>
+      <path d="M4 6l2 2 3-3M4 14l2 2 3-3M12 7h8M12 15h8" />
     </svg>
   );
 }

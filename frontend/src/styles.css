@@ -3,7 +3,7 @@
   --bg: #eaf3f6;
   --bg-glow: radial-gradient(120% 55% at 90% 0%, #cdeee6 0%, transparent 60%);
   --fg: #0e2a33;
-  --muted: #557680;
+  --muted: #4a6872;
   --card: rgba(255, 255, 255, 0.6);
   --card-strong: rgba(255, 255, 255, 0.85);
   --card-border: rgba(255, 255, 255, 0.9);
@@ -14,7 +14,7 @@
   --accent-ink: #0f766e;
   --ok: #10b981;
   --wait: #f97316;
-  --danger: #dc2626;
+  --danger: #b91c1c;
   --shadow: 0 18px 40px -26px rgba(14, 42, 51, 0.4);
   color-scheme: light;
 }
@@ -912,3 +912,24 @@ button {
 .wiz .actions .btn-ghost { min-width: 96px; }
 .wiz-summary { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 16px; background: var(--card-strong); border: 1px solid var(--card-border); }
 .wiz-summary p { margin: 0; overflow-wrap: anywhere; }
+
+/* FD-07: square (radius 0) buttons, chips, tabs and switches throughout the phone interface. */
+button, .btn-primary, .btn-ghost, .btn-danger, .chip, .choice, .icon-btn, .avatar, .switch, .switch i, .file-pick, .tabs, .tabs-inner, .tabs button, [role="radio"], [role="checkbox"], [role="tab"], [role="switch"] { border-radius: 0 !important; }
+
+/* FD-36: profile button, theme switch and list selection. */
+.avatar { cursor: pointer; color: var(--fg); padding: 0; }
+.switch { position: relative; inline-size: 56px; block-size: 28px; border: 1px solid var(--line); background: var(--card-strong); padding: 0; cursor: pointer; }
+.switch i { position: absolute; inset-block: 3px; inset-inline-start: 3px; inline-size: 20px; background: var(--muted); transition: inset-inline-start 0.15s; }
+.switch.on { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+.switch.on i { inset-inline-start: calc(100% - 23px); background: var(--accent-ink); }
+.theme-row { flex-direction: row; align-items: center; justify-content: space-between; }
+.select-all { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.entry-row, .doc-item { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.entry-row.picked, .doc-item.picked { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+.entry-row input[type="checkbox"], .doc-item input[type="checkbox"], .select-all input { inline-size: 20px; block-size: 20px; margin-block-start: 2px; flex: none; accent-color: var(--accent-ink); }
+.entry-actions { position: sticky; top: 0; z-index: 2; background: var(--bg); padding-block: 6px; }
+
+.file-pick { display: inline-flex; align-items: center; cursor: pointer; }
+.file-pick input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
+.swatch { display: inline-block; inline-size: 10px; block-size: 10px; margin-inline-end: 4px; }
+.status-tag { color: var(--fg); }
