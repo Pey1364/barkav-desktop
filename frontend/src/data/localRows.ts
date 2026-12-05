@@ -32,7 +32,7 @@ export function itemToRow(item: FieldItem): EntryRow {
     tx_type: entry?.tx_type ?? item.review?.method ?? "سند", sub_type: entry?.sub_type ?? "", amount,
     description: entry?.receipt_text ?? item.caption, phase: entry?.phase_name ?? item.review?.phase ?? "",
     subphase: entry?.subphase_name ?? "", party: "", source: "field", fields: entry?.wizard_fields ?? {},
-    origin: "item", itemId: item.id, projectId: item.projectId,
+    received_at: item.receivedAt, origin: "item", itemId: item.id, projectId: item.projectId,
   };
 }
 

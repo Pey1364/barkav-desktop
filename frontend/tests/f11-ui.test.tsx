@@ -6,7 +6,7 @@ vi.mock("react", async () => ({ ...await vi.importActual<typeof import("react")>
 }));
 vi.mock("../src/sync/entries", async () => ({ ...await vi.importActual<typeof import("../src/sync/entries")>("../src/sync/entries"), loadEntries: h.loadEntries }));
 vi.mock("../src/native/camera", () => ({ isNativeApp: () => false }));
-import { EntriesList } from "../src/documents/EntriesList";
+import { EntriesList, sortEntries } from "../src/documents/EntriesList";
 import { ProfilePanel } from "../src/profile/ProfilePanel";
 import type { EntryRow } from "../src/data/localRows";
 import { find, findAll, tick } from "./helpers";
@@ -21,26 +21,25 @@ const render = (p: ReturnType<typeof props>) => { h.index = 0; return EntriesLis
 const titles = (view: any) => findAll(view, n => n.type === "strong").map(n => n.props.children.join(""));
 beforeEach(() => { h.values = []; h.index = 0; h.loadEntries.mockReset(); });
 
-it("lists data-entry rows with the five status chips and filters by status", () => {
+it("lists only review rows without status chips", () => {
   const p = props("data");
-  const chips = findAll(render(p), n => n.props?.role === "radio");
-  expect(chips.map(c => c.props.children[0])).toEqual(["همه", "تأییدشده", "در دست بررسی", "ردشده", "پنهان‌شده"]);
-  expect(titles(render(p))).toHaveLength(4);
-  chips[2].props.onClick();
+  expect(findAll(render(p), n => n.props?.role === "radio")).toHaveLength(0);
   expect(titles(render(p))).toHaveLength(1);
 });
 
 it("the registered list shows only approved, rejected and hidden rows", () => {
   const p = props("registered");
   expect(titles(render(p))).toHaveLength(3);
-  const chips = findAll(render(p), n => n.props?.role === "radio");
-  expect(chips.map(c => c.props.children[0])).toEqual(["همه", "تأییدشده", "ردشده", "پنهان‌شده"]);
+  const select = find(render(p), n => n.props?.["aria-label"] === "دسته‌بندی");
+  expect(select.props.children.map((c: any) => c.props.children.join(""))).toEqual(["همه (۳)", "تأییدشده (۱)", "ردشده (۱)", "پنهان‌شده (۱)"]);
+  select.props.onChange({ target: { value: "rejected" } });
+  expect(titles(render(p))).toHaveLength(1);
 });
 
 it("ticks rows and offers the wizard for one review row", () => {
   const p = props("data");
   find(render(p), n => n.props?.["aria-label"] === "انتخاب همه").props.onChange();
-  expect(h.values.find(v => Array.isArray(v) && v.length === 4)).toBeTruthy();
+  expect(h.values.find(v => Array.isArray(v) && v.length === 1)).toBeTruthy();
   h.values = []; 
   find(render(p), n => n.props?.["aria-label"] === "انتخاب ردیف ۱").props.onChange();
   const wizard = find(render(p), n => n.type === "button" && n.props.children === "شروع ویزارد ثبت");
@@ -64,9 +63,57 @@ it("loads the project's entries file from Drive and passes the rows up", async (
   const p = props("data");
   h.loadEntries.mockResolvedValue({ rows: [row({ id: "z" })] });
   find(render(p), n => n.type === "button" && n.props.children === "بارگذاری تراکنش‌ها").props.onClick();
+  find(render(p), n => n.type === "button" && n.props.children === "افزودن").props.onClick();
   await tick();
   expect(h.loadEntries).toHaveBeenCalledWith("12345678", "synthetic passphrase");
   expect(p.onLoaded).toHaveBeenCalledWith("12345678", [expect.objectContaining({ id: "z" })]);
+});
+
+it("sorts dates, exact amounts and registration order without mutating rows", () => {
+  const items = [row({id: "a", row_number: 2, date: "۱۴۰۵/۰۲/۰۱", amount: "۹۹۹۹۹۹۹۹۹۹۹۹۹۹۹۹۹", received_at: "2026-02-01"}), row({id: "b", row_number: 1, date: "1405/01/01", amount: "10", created_at: "2026-01-01"}), row({id: "c", row_number: 3, amount: ""})];
+  expect(sortEntries(items, "row").map(r => r.id)).toEqual(["b", "a", "c"]);
+  expect(sortEntries(items.slice(0, 2), "date").map(r => r.id)).toEqual(["b", "a"]);
+  expect(sortEntries(items.slice(0, 2), "created").map(r => r.id)).toEqual(["b", "a"]);
+  expect(sortEntries(items, "amountDesc").map(r => r.id)).toEqual(["a", "b", "c"]);
+  expect(sortEntries(items, "amountAsc").map(r => r.id)).toEqual(["b", "a", "c"]);
+  expect(items.map(r => r.id)).toEqual(["a", "b", "c"]);
+});
+
+it("opens and cancels the source dialog and exposes the sort options", () => {
+  const p = props("data");
+  expect(find(render(p), n => n.props?.children === "انتخاب فایل JSON")).toBeUndefined();
+  const sort = find(render(p), n => n.props?.["aria-label"] === "ترتیب نمایش");
+  expect(sort.props.children.map((c: any) => c.props.children)).toEqual(["بر اساس تاریخ تراکنش", "تاریخ ثبت", "شمارهٔ ردیف", "هزینه از زیاد به کم", "هزینه از کم به زیاد"]);
+  find(render(p), n => n.props?.children === "بارگذاری تراکنش‌ها").props.onClick();
+  expect(find(render(p), n => n.props?.["aria-label"] === "افزودن تراکنش‌ها")).toBeTruthy();
+  expect(find(render(p), n => n.props?.id === "entries-source").props.children.map((c: any) => c.props.children)).toEqual(["فضای ابری", "فایل گوشی"]);
+  find(render(p), n => n.props?.children === "انصراف").props.onClick();
+  expect(find(render(p), n => n.props?.role === "dialog")).toBeUndefined();
+});
+
+it("opens the JSON picker only after confirming the file source", () => {
+  const click = vi.fn();
+  vi.stubGlobal("document", { getElementById: vi.fn(() => ({ click })) });
+  const p = props("data");
+  find(render(p), n => n.props?.children === "بارگذاری تراکنش‌ها").props.onClick();
+  find(render(p), n => n.props?.id === "entries-source").props.onChange({ target: { value: "file" } });
+  expect(click).not.toHaveBeenCalled();
+  find(render(p), n => n.props?.children === "افزودن").props.onClick();
+  expect(click).toHaveBeenCalledOnce();
+  vi.unstubAllGlobals();
+});
+
+it("remembers sorting separately for both tabs", () => {
+  const values = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) });
+  find(render(props("data")), n => n.props?.["aria-label"] === "ترتیب نمایش").props.onChange({ target: { value: "date" } });
+  h.values = [];
+  find(render(props("registered")), n => n.props?.["aria-label"] === "ترتیب نمایش").props.onChange({ target: { value: "amountDesc" } });
+  h.values = [];
+  expect(find(render(props("data")), n => n.props?.["aria-label"] === "ترتیب نمایش").props.value).toBe("date");
+  h.values = [];
+  expect(find(render(props("registered")), n => n.props?.["aria-label"] === "ترتیب نمایش").props.value).toBe("amountDesc");
+  vi.unstubAllGlobals();
 });
 
 it("imports a local entries file of the same format", async () => {

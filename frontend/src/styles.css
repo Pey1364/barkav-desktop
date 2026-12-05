@@ -930,6 +930,12 @@ button, .btn-primary, .btn-ghost, .btn-danger, .chip, .choice, .icon-btn, .avata
 .entry-actions { position: sticky; top: 0; z-index: 2; background: var(--bg); padding-block: 6px; }
 
 .file-pick { display: inline-flex; align-items: center; cursor: pointer; }
+
+/* FD-30 and FD-07p */
+.entries-select, .project-select-row .select, #entries-source { border-radius: 0; }
+.project-select-row { display: flex; gap: 8px; align-items: stretch; }
+.project-select-row .select { flex: 1; min-width: 0; }
+.project-add { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 0; font-size: 24px; }
 .file-pick input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
 .swatch { display: inline-block; inline-size: 10px; block-size: 10px; margin-inline-end: 4px; }
 .status-tag { color: var(--fg); }

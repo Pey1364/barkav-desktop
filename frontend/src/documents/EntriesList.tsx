@@ -4,14 +4,33 @@ import { ProjectPicker } from "../projects/ProjectPicker";
 import type { Project } from "../projects/projects";
 import { loadEntries, openEntries, parseEntries, type DesktopRow, type EntryStatus } from "../sync/entries";
 import { colorOf, STATUS_LABEL, type EntryRow } from "../data/localRows";
-import { toFa } from "../lib/digits";
+import { toAsciiDigits, toFa } from "../lib/digits";
 import { formatAmount } from "../lib/format";
 import { allSelected, toggleAll, toggleId } from "../lib/selection";
 import { hint } from "../ui/hint";
 
 type Filter = EntryStatus | "all";
-const DATA_FILTERS: [Filter, string][] = [["all", "همه"], ["approved", "تأییدشده"], ["review", "در دست بررسی"], ["rejected", "ردشده"], ["hidden", "پنهان‌شده"]];
 const REGISTERED_FILTERS: [Filter, string][] = [["all", "همه"], ["approved", "تأییدشده"], ["rejected", "ردشده"], ["hidden", "پنهان‌شده"]];
+
+export type SortOrder = "date" | "created" | "row" | "amountDesc" | "amountAsc";
+const SORT_OPTIONS: [SortOrder, string][] = [["date", "بر اساس تاریخ تراکنش"], ["created", "تاریخ ثبت"], ["row", "شمارهٔ ردیف"], ["amountDesc", "هزینه از زیاد به کم"], ["amountAsc", "هزینه از کم به زیاد"]];
+export function sortEntries(rows: EntryRow[], order: SortOrder): EntryRow[] {
+  const digits = (v: string) => toAsciiDigits(v).replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 1632)).replace(/\D/g, "").replace(/^0+/, "") || "0";
+  return [...rows].sort((a, b) => {
+    let n = 0;
+    if (order === "date") n = toAsciiDigits(a.date).replace(/\D/g, "").localeCompare(toAsciiDigits(b.date).replace(/\D/g, ""));
+    if (order === "created") {
+      const x = Date.parse(a.received_at || a.created_at || ""), y = Date.parse(b.received_at || b.created_at || "");
+      if (Number.isFinite(x) && Number.isFinite(y)) n = x - y;
+      else if (Number.isFinite(x) !== Number.isFinite(y)) n = Number.isFinite(x) ? -1 : 1;
+    }
+    if (order === "amountAsc" || order === "amountDesc") {
+      if (!a.amount.trim() || !b.amount.trim()) n = !a.amount.trim() ? (!b.amount.trim() ? 0 : 1) : -1;
+      else { const x = digits(a.amount), y = digits(b.amount); n = x.length - y.length || x.localeCompare(y); if (order === "amountDesc") n = -n; }
+    }
+    return n || a.row_number - b.row_number;
+  });
+}
 
 // Very long amounts stay exact: only numbers a double can hold are grouped.
 function amountText(value: string): string {
@@ -36,14 +55,16 @@ interface Props {
 export function EntriesList({ mode, passphrase, project, onProject, rows, loadedAt, busy, onLoaded, onWizard, onEdit, onToReview }: Props) {
   const registered = mode === "registered";
   const [filter, setFilter] = useState<Filter>("all");
+  const [sort, setSort] = useState<SortOrder>((() => { try { const saved = localStorage.getItem(`barkav-entry-sort-${mode}`); return SORT_OPTIONS.some(([key]) => key === saved) ? saved as SortOrder : "row"; } catch { return "row"; } })());
+  const [dialog, setDialog] = useState(false);
+  const [source, setSource] = useState<"drive" | "file">("drive");
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState("");
-  const base = rows.filter(row => registered ? row.status !== "review" : true);
-  const shown = base.filter(row => filter === "all" || row.status === filter);
+  const base = rows.filter(row => registered ? row.status !== "review" : row.status === "review");
+  const shown = sortEntries(base.filter(row => !registered || filter === "all" || row.status === filter), sort);
   const ids = shown.map(row => row.id);
   const picked = shown.filter(row => selected.includes(row.id));
   const one = picked.length === 1 ? picked[0] : undefined;
-  const filters = registered ? REGISTERED_FILTERS : DATA_FILTERS;
 
   function loaded(feed: DesktopRow[]) {
     if (!project) return;
@@ -72,14 +93,17 @@ export function EntriesList({ mode, passphrase, project, onProject, rows, loaded
   return <section className="doc-list entries" dir="rtl">
     <ProjectPicker passphrase={passphrase} value={project} onChange={onProject} />
     {!registered && <div className="actions">
-      <button className="btn-primary" type="button" {...hint("دریافت فهرست تراکنش‌های پروژه از Drive")} disabled={busy} onClick={() => void fromDrive()}>بارگذاری تراکنش‌ها</button>
-      <label className="btn-ghost file-pick" {...hint("انتخاب فایل تراکنش‌ها از حافظهٔ گوشی")}>انتخاب فایل JSON<input type="file" accept=".json,application/json" onChange={event => { void fromFile(event.target.files?.[0]); event.target.value = ""; }} /></label>
+      <button className="btn-primary" type="button" {...hint("افزودن تراکنش‌ها از فضای ابری یا فایل گوشی")} disabled={busy} onClick={() => setDialog(true)}>بارگذاری تراکنش‌ها</button>
+      <input id="entries-file" hidden type="file" accept=".json,application/json" onChange={event => { void fromFile(event.target.files?.[0]); event.target.value = ""; }} />
     </div>}
+    {!registered && dialog && <div className="sheet-backdrop centered" role="dialog" aria-modal="true" aria-label="افزودن تراکنش‌ها"><div className="dialog glass" dir="rtl">
+      <h3>افزودن تراکنش‌ها</h3><label htmlFor="entries-source">مبدأ</label><select id="entries-source" className="select" value={source} onChange={event => setSource(event.target.value as "drive" | "file")}><option value="drive">فضای ابری</option><option value="file">فایل گوشی</option></select>
+      <div className="actions"><button type="button" className="btn-primary" {...hint("افزودن تراکنش‌ها از مبدأ انتخاب‌شده")} onClick={() => { setDialog(false); if (source === "drive") void fromDrive(); else document.getElementById("entries-file")?.click(); }}>افزودن</button><button type="button" className="btn-ghost" {...hint("بستن پنجرهٔ افزودن تراکنش‌ها")} onClick={() => setDialog(false)}>انصراف</button></div>
+    </div></div>}
     {!registered && <small>{loadedAt ? `آخرین بارگذاری: ${loadedAt}` : "هنوز فهرست دسکتاپ بارگذاری نشده است."}</small>}
     {error && <p role="alert">{error}</p>}
-    <div className="chips" role="radiogroup" aria-label="فیلتر وضعیت">
-      {filters.map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={filter === value} className={`chip${filter === value ? " on" : ""}`} {...hint(`نمایش ردیف‌های ${label}`)} onClick={() => setFilter(value)}>{label} {toFa(base.filter(row => value === "all" || row.status === value).length)}</button>)}
-    </div>
+    {registered && <label className="field">دسته‌بندی<select className="select entries-select" aria-label="دسته‌بندی" value={filter} onChange={event => setFilter(event.target.value as Filter)}>{REGISTERED_FILTERS.map(([value, label]) => <option key={value} value={value}>{label} ({toFa(base.filter(row => value === "all" || row.status === value).length)})</option>)}</select></label>}
+    <label className="field">ترتیب نمایش<select className="select entries-select" aria-label="ترتیب نمایش" value={sort} onChange={event => { const next = event.target.value as SortOrder; setSort(next); try { localStorage.setItem(`barkav-entry-sort-${mode}`, next); } catch { /* Storage may be unavailable. */ } }}>{SORT_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
     <label className="select-all" {...hint("تیک زدن یا برداشتن تیک همهٔ ردیف‌های نمایش‌داده‌شده")}><input type="checkbox" aria-label="انتخاب همه" checked={allSelected(selected, ids)} onChange={() => setSelected(current => toggleAll(current, ids))} /> انتخاب همه</label>
     {picked.length > 0 && <div className="actions entry-actions" role="toolbar" aria-label="کارهای ردیف انتخاب‌شده">
       {!registered && <button className="btn-primary" type="button" {...hint("باز کردن ویزارد ثبت برای ردیف در دست بررسی انتخاب‌شده")} disabled={busy || !one || one.status !== "review"} onClick={() => one && onWizard(one)}>شروع ویزارد ثبت</button>}

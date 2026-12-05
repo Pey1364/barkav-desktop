@@ -4,6 +4,7 @@ import { getTransport, type Transport } from "../transport/transport";
 
 export type EntryStatus = "approved" | "review" | "rejected" | "hidden";
 export interface DesktopRow {
+  received_at?: string; created_at?: string;
   id: string; row_number: number; status: EntryStatus; status_color: string;
   date: string; tx_type: string; sub_type: string; amount: string; description: string;
   phase: string; subphase: string; party: string; source: string; fields: Record<string, string>;
@@ -21,7 +22,7 @@ export function parseEntries(value: unknown, projectId?: string): EntriesFeed {
     const row = value as Record<string, unknown>;
     if (textFields.some(key => typeof row[key] !== "string") || !row.id || seen.has(row.id as string) || !Number.isInteger(row.row_number) || !["approved", "review", "rejected", "hidden"].includes(row.status as string) || !row.fields || typeof row.fields !== "object" || Array.isArray(row.fields) || Object.values(row.fields).some(v => typeof v !== "string")) throw invalid();
     seen.add(row.id as string);
-    return Object.fromEntries([...textFields.map(key => [key, row[key]]), ["row_number", row.row_number], ["status", row.status], ["fields", row.fields]]) as unknown as DesktopRow;
+    return Object.fromEntries([...textFields.map(key => [key, row[key]]), ["row_number", row.row_number], ["status", row.status], ["fields", row.fields], ...(["received_at", "created_at"] as const).filter(key => typeof row[key] === "string").map(key => [key, row[key]])]) as unknown as DesktopRow;
   });
   return { version: 1, project_id: feed.project_id, project_name: feed.project_name, exported_at: feed.exported_at, rows };
 }
