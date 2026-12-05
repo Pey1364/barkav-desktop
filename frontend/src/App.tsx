@@ -1,25 +1,32 @@
 import { ReviewScreen } from "./review/ReviewScreen";
+import { EntriesList } from "./documents/EntriesList";
 import { ShareConfirm } from "./share/ShareConfirm";
 import { useShare } from "./share/useShare";
 import type { DocumentDraft, Entry } from "./sync/service";
 import type { Project } from "./projects/projects";
 import { useCallback, useEffect, useState } from "react";
-import { DailyReportSheet, type DailyReport } from "./capture/DailyReportSheet";
 import { DocumentsList } from "./documents/DocumentsList";
 import type { FieldItem } from "./data/sample";
+import type { DailyReport } from "./capture/DailyReportSheet";
+import { rowsForProject, rowToItem, type EntryRow } from "./data/localRows";
+import type { DesktopRow } from "./sync/entries";
 import { accessToken, preloadGoogle } from "./drive/gis";
-import { CameraIcon, GearIcon, ReceiptIcon, ReportIcon } from "./icons";
+import { CameraIcon, UserIcon } from "./icons";
 import { withTimeout } from "./lib/async";
 import { toFa } from "./lib/digits";
 import { persianLongDate } from "./lib/persianDate";
-import { clearPassphrase, loadPassphrase, savePassphrase } from "./settings/passphrase";
+import { clearPassphrase, loadPassphrase } from "./settings/passphrase";
+import { changePassphrase, loadProfile, saveProfile, signOut, type Profile } from "./settings/profile";
+import { applyTheme, loadTheme, type Theme } from "./settings/theme";
+import { closeApp, decideBack, registerBackButton } from "./native/backButton";
+import { ProfilePanel } from "./profile/ProfilePanel";
+import { TabBar, type Tab } from "./ui/TabBar";
+import { hint } from "./ui/hint";
 import { ConfirmAction, ConfirmDialog } from "./ui/Confirm";
-import { loadInbox, sendDecision, sendDelete, sendDocument, sendEdit, sendReport } from "./sync/service";
+import { loadInbox, sendDecision, sendDelete, sendDocument, sendEdit } from "./sync/service";
 import { queuedDocuments, retryOutbox } from "./queue/outbox";
 import { isNativeApp } from "./native/camera";
 import { Capacitor, registerPlugin } from "@capacitor/core";
-
-type Tab = "documents" | "review" | "reports" | "settings";
 
 const SIGN_IN_WAIT_MS = 120_000;
 const UPLOAD_WAIT_MS = 300_000;
@@ -35,22 +42,34 @@ interface Dialog {
   lines: string[];
 }
 
+// The back handler always reads the latest screen state; there is one App per page.
+let backHandler: () => void = () => undefined;
+let lastBackAt = 0;
+
 export function App() {
   const [shareNeedsPass, setShareNeedsPass] = useState(true);
   const [shared, setShared] = useState<DocumentDraft | null>(null);
   const onShareError = useCallback((message: string) => setToast(message), []);
   const onShare = useCallback((draft: DocumentDraft) => { setShareNeedsPass(true); setShared(draft); }, []);
   useShare(onShare, onShareError);
-  const [tab, setTab] = useState<Tab>("documents");
+  const [tab, setTab] = useState<Tab>("home");
   const [passphrase, setPassphrase] = useState<string | null>(null);
-  const [passphraseDraft, setPassphraseDraft] = useState("");
   const [connected, setConnected] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profile, setProfile] = useState<Profile>(() => loadProfile());
+  const [theme, setTheme] = useState<Theme>(() => loadTheme());
+  useEffect(() => { applyTheme(theme); }, [theme]);
   const [items, setItems] = useState<FieldItem[]>([]);
   const [reports, setReports] = useState<DailyReport[]>([]);
+  const [project, setProject] = useState<Project | null>(null);
+  const [feedRows, setFeedRows] = useState<Record<string, DesktopRow[]>>({});
+  const [loadedAt, setLoadedAt] = useState<Record<string, string>>({});
+  const [desktopReviewOpen, setDesktopReviewOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<FieldItem | null>(null);
   const [wizardTarget, setWizardTarget] = useState<FieldItem | null>(null);
-  const [dailyOpen, setDailyOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<FieldItem | null>(null);
+  const [deleteTargets, setDeleteTargets] = useState<FieldItem[] | null>(null);
+  const [exitConfirm, setExitConfirm] = useState(false);
+  const [signOutConfirm, setSignOutConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -72,10 +91,10 @@ export function App() {
       if (event.pointerType !== "touch" || !(event.target instanceof Element)) return;
       const button = event.target.closest<HTMLElement>("button, [role=radio], [role=checkbox]");
       if (!button || button.matches(":disabled, [aria-disabled=true]")) return;
-      const hint = button.getAttribute("aria-description") || button.title || button.getAttribute("aria-label") || button.textContent?.trim();
-      if (!hint) return;
+      const text = button.getAttribute("aria-description") || button.title || button.getAttribute("aria-label") || button.textContent?.trim();
+      if (!text) return;
       cancel(); held = null;
-      timer = window.setTimeout(() => { held = button; setToast(hint); }, 650);
+      timer = window.setTimeout(() => { held = button; setToast(text); }, 650);
     };
     const click = (event: MouseEvent) => {
       if (held && event.target instanceof Node && held.contains(event.target)) { event.preventDefault(); event.stopPropagation(); }
@@ -142,23 +161,27 @@ export function App() {
 
   function requirePassphrase(): string | null {
     if (passphrase) return passphrase;
-    setToast("اول عبارت عبور را در تنظیمات ذخیره کن.");
-    setTab("settings");
+    setToast("اول عبارت عبور را در نمایه ذخیره کن.");
+    setProfileOpen(true);
     return null;
   }
 
-  async function saveTypedPassphrase() {
-    const value = passphraseDraft.trim();
-    if (!value) return;
+  async function savePassphraseValue(value: string) {
+    setBusy(true);
     try {
-      await savePassphrase(value);
-      setPassphrase(value);
-      setPassphraseDraft("");
-      setDialog({ title: "عبارت عبور ذخیره شد", lines: [isNativeApp() ? "به‌صورت رمزگذاری‌شده روی این گوشی ذخیره شد." : "تا پایان این نشست مرورگر نگهداری می‌شود."] });
-      if (connected) void refresh(value);
+      const { resealed } = await changePassphrase(passphrase, value);
+      const next = value.trim();
+      setPassphrase(next);
+      setDialog({ title: "عبارت عبور ذخیره شد", lines: [isNativeApp() ? "به‌صورت رمزگذاری‌شده روی این گوشی ذخیره شد." : "تا پایان این نشست مرورگر نگهداری می‌شود.", ...(resealed ? [`${toFa(resealed)} سند صف ارسال دوباره رمزگذاری شد.`] : [])] });
+      if (connected) void refresh(next);
     } catch (error) {
       setToast(messageOf(error));
-    }
+    } finally { setBusy(false); }
+  }
+
+  function saveProfileValue(value: Profile) {
+    try { setProfile(saveProfile(value)); setToast("ایمیل و نام ذخیره شد."); }
+    catch (error) { setToast(messageOf(error)); }
   }
 
   async function forgetPassphrase() {
@@ -166,6 +189,61 @@ export function App() {
     setPassphrase(null);
     setToast("عبارت عبور از این گوشی پاک شد. سندهای Drive پاک نشده‌اند.");
   }
+
+  async function exitApp() {
+    if (!(await closeApp())) setToast("بستن برنامه فقط در برنامهٔ اندروید ممکن است.");
+  }
+
+  async function doSignOut() {
+    try { await signOut(); } catch { setToast("خروج کامل انجام نشد."); return; }
+    setPassphrase(null); setConnected(false); setItems([]); setReports([]); setFeedRows({}); setLoadedAt({});
+    setSignOutConfirm(false); setProfileOpen(false); setTab("home");
+    setToast("از حساب خارج شدی. دفعهٔ بعد باید دوباره وارد Google شوی و عبارت عبور را بدهی.");
+  }
+
+  function feedLoaded(projectId: string, rows: DesktopRow[]) {
+    setFeedRows(current => {
+      const merged = new Map((current[projectId] ?? []).map(row => [row.id, row]));
+      for (const row of rows) merged.set(row.id, row);
+      return { ...current, [projectId]: [...merged.values()] };
+    });
+    setLoadedAt(current => ({ ...current, [projectId]: new Date().toLocaleString("fa-IR") }));
+  }
+
+  function itemOf(row: EntryRow): FieldItem {
+    return items.find(item => item.id === row.itemId) ?? rowToItem(row, project?.name);
+  }
+
+  function backToReview(rows: EntryRow[]) {
+    const itemIds = rows.filter(row => row.origin === "item").map(row => row.itemId);
+    const feedIds = rows.filter(row => row.origin === "feed").map(row => row.id);
+    setItems(current => current.map(item => itemIds.includes(item.id) ? { ...item, status: "review", decision: undefined, decidedBy: undefined } : item));
+    if (project) setFeedRows(current => ({ ...current, [project.id]: (current[project.id] ?? []).map(row => feedIds.includes(row.id) ? { ...row, status: "review" } : row) }));
+    setToast("ردیف‌ها به «ثبت دیتا» برگشتند. این تغییر فقط روی همین گوشی است.");
+  }
+
+  // The Android back button: close the top screen, else go Home, else ask before leaving.
+  backHandler = () => {
+    const now = Date.now();
+    const action = decideBack({
+      overlayOpen: !!(dialog || deleteTargets || signOutConfirm || wizardTarget || editTarget || shared || profileOpen),
+      tab, exitConfirmOpen: exitConfirm, sinceLastBackMs: now - lastBackAt,
+    });
+    lastBackAt = now;
+    if (action === "dismiss-exit-confirm") setExitConfirm(false);
+    else if (action === "confirm-exit") setExitConfirm(true);
+    else if (action === "go-home") setTab("home");
+    else if (action === "close-overlay") {
+      if (dialog) setDialog(null);
+      else if (signOutConfirm) setSignOutConfirm(false);
+      else if (deleteTargets) setDeleteTargets(null);
+      else if (wizardTarget) setWizardTarget(null);
+      else if (editTarget) setEditTarget(null);
+      else if (shared) setShared(null);
+      else setProfileOpen(false);
+    }
+  };
+  useEffect(() => registerBackButton(() => backHandler()), []);
 
   async function submitEdit(draft: DocumentDraft) {
     const pass = requirePassphrase();
@@ -206,25 +284,29 @@ export function App() {
       const entry = queue.find(item => item.name === `${draft.id}.json`);
       const item: FieldItem = { id: draft.id, caption: draft.caption, entry: draft.entry, projectId: draft.projectId, projectName: draft.projectName, receivedAt: new Date().toISOString(), mode: draft.mode, status: draft.entry ? "review" : "pending", photos: draft.photos.length, queueStatus: entry ? (entry.attempts ? "retry" : "waiting") : undefined };
       setItems(current => [item, ...current]);
-      setShared(null); setTab("documents");
+      setShared(null); setTab("home");
     } catch (error) { setToast(`ارسال انجام نشد: ${messageOf(error)}`); }
     finally { setBusy(false); setProgress(null); }
   }
 
-  async function removeDocument(item: FieldItem) {
+  async function removeDocuments(targets: FieldItem[]) {
     const pass = requirePassphrase();
     if (!pass) return;
     setBusy(true);
     setProgress("حذف سند…");
+    const removed: string[] = [];
     try {
       await withTimeout(accessToken(true), SIGN_IN_WAIT_MS, SIGN_IN_FAILED);
-      await withTimeout(sendDelete(pass, item.id), UPLOAD_WAIT_MS, UPLOAD_TOO_SLOW);
-      setItems((current) => current.filter((existing) => existing.id !== item.id));
-      setDeleteTarget(null);
-      setDialog({ title: "سند حذف شد", lines: [item.caption || "سند بدون شرح", "از دسکتاپ هم پاک می‌شود وقتی آن را بخواند."] });
+      for (const item of targets) {
+        await withTimeout(sendDelete(pass, item.id), UPLOAD_WAIT_MS, UPLOAD_TOO_SLOW);
+        removed.push(item.id);
+      }
+      setDeleteTargets(null);
+      setDialog({ title: removed.length > 1 ? "سندها حذف شدند" : "سند حذف شد", lines: [removed.length > 1 ? `${toFa(removed.length)} سند حذف شد.` : targets[0].caption || "سند بدون شرح", "از دسکتاپ هم پاک می‌شود وقتی آن را بخواند."] });
     } catch (error) {
       setToast(`حذف انجام نشد: ${messageOf(error)}`);
     } finally {
+      if (removed.length) setItems((current) => current.filter((existing) => !removed.includes(existing.id)));
       setBusy(false);
       setProgress(null);
     }
@@ -244,6 +326,7 @@ export function App() {
           existing.id === item.id ? { ...existing, caption: entry.receipt_text, entry, projectId: project?.id, projectName: project?.name, status: "decided", decision, decidedBy: "phone" } : existing,
         ),
       );
+      setFeedRows((current) => Object.fromEntries(Object.entries(current).map(([key, rows]) => [key, rows.map((row) => row.id === item.id ? { ...row, status: decision === "approve" ? "approved" as const : "rejected" as const } : row)])));
       setWizardTarget(null);
       setDialog({
         title: decision === "approve" ? "تأیید ثبت شد" : "رد ثبت شد",
@@ -257,27 +340,14 @@ export function App() {
     }
   }
 
-  async function submitDaily(report: DailyReport) {
-    const pass = requirePassphrase();
-    if (!pass) {
-      setDailyOpen(false);
-      return;
-    }
-    setBusy(true);
-    setProgress("ارسال گزارش…");
-    try {
-      await withTimeout(accessToken(true), SIGN_IN_WAIT_MS, SIGN_IN_FAILED);
-      await withTimeout(sendReport(pass, report), UPLOAD_WAIT_MS, UPLOAD_TOO_SLOW);
-      setReports((current) => [report, ...current]);
-      setDailyOpen(false);
-      setDialog({ title: "گزارش روزانه ثبت شد", lines: [`${report.reportDate} · ${report.phase || "بدون فاز"}`] });
-    } catch (error) {
-      setToast(`ارسال گزارش انجام نشد: ${messageOf(error)}`);
-    } finally {
-      setBusy(false);
-      setProgress(null);
-    }
-  }
+  const rows = rowsForProject(project ? feedRows[project.id] ?? [] : [], items, reports, project?.id);
+  const entryProps = {
+    passphrase, project, onProject: setProject, rows, loadedAt: project ? loadedAt[project.id] : undefined, busy,
+    onLoaded: feedLoaded,
+    onWizard: (row: EntryRow) => { if (requirePassphrase()) setWizardTarget(itemOf(row)); },
+    onEdit: (row: EntryRow) => { if (requirePassphrase()) setEditTarget(itemOf(row)); },
+    onToReview: backToReview,
+  };
 
   return (
     <div className="app">
@@ -285,16 +355,16 @@ export function App() {
         <div className="brand">
           BARKAV<span>Field</span>
         </div>
-        <div className="avatar" aria-hidden="true">
-          پ
-        </div>
+        <button className="avatar" type="button" aria-label="نمایه" {...hint("باز کردن نمایه: حساب، عبارت عبور، پوسته و تنظیمات")} onClick={() => setProfileOpen(true)}>
+          <UserIcon />
+        </button>
       </header>
 
-      {tab === "documents" && (
+      {tab === "home" && (
         <>
           <section className="glass hero">
             <p className="kicker">{persianLongDate()}</p>
-            <button className="btn-primary" type="button" title="ثبت دستی یک سند تازه با ویزارد" aria-description="ثبت دستی یک سند تازه با ویزارد" disabled={busy} onClick={() => { setShareNeedsPass(true); setShared({ id: crypto.randomUUID(), mode: "quick", caption: "", photos: [], source: "manual" }); }}>
+            <button className="btn-primary" type="button" {...hint("ثبت دستی یک سند تازه با ویزارد")} disabled={busy} onClick={() => { setShareNeedsPass(true); setShared({ id: crypto.randomUUID(), mode: "quick", caption: "", photos: [], source: "manual" }); }}>
               <CameraIcon /> ثبت سند جدید
             </button>
           </section>
@@ -303,115 +373,33 @@ export function App() {
             items={items}
             busy={busy}
             onEdit={(item) => setEditTarget(item)}
-            onDelete={(item) => setDeleteTarget(item)}
+            onDelete={(item) => setDeleteTargets([item])}
+            onDeleteMany={(targets) => setDeleteTargets(targets)}
             onWizard={(item) => { if (requirePassphrase()) setWizardTarget(item); }}
           />
         </>
       )}
 
-      {tab === "review" && <ReviewScreen passphrase={passphrase} />}
-      {tab === "reports" && (
+      {tab === "data" && (
         <>
-          <section className="glass hero">
-            <p className="kicker">{persianLongDate()}</p>
-            <button className="btn-primary" type="button" title="باز کردن فرم گزارش روزانه" aria-description="باز کردن فرم گزارش روزانه" disabled={busy} onClick={() => setDailyOpen(true)}>
-              ثبت گزارش روزانه
-            </button>
-          </section>
-          <h3 className="section-title">گزارش‌های ثبت‌شده</h3>
-          {reports.length === 0 ? (
-            <p className="empty">هنوز گزارشی ثبت نشده است.</p>
-          ) : (
-            <ul className="list">
-              {reports.map((report) => (
-                <li className="glass item" key={report.id}>
-                  <div className="item-body">
-                    <strong>{report.reportDate}</strong>
-                    <small>
-                      {report.phase || "بدون فاز"} · {report.weather || "بدون آب‌وهوا"}
-                      {report.temperature ? ` · ${toFa(report.temperature)} درجه` : ""}
-                    </small>
-                    <small>{report.body}</small>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+          <EntriesList mode="data" {...entryProps} />
+          <button className="btn-ghost" type="button" aria-expanded={desktopReviewOpen} {...hint("نمایش یا پنهان کردن مواردی که دسکتاپ برای بررسی فرستاده است")} onClick={() => setDesktopReviewOpen(!desktopReviewOpen)}>موارد دسکتاپ برای بررسی</button>
+          {desktopReviewOpen && <ReviewScreen passphrase={passphrase} />}
         </>
       )}
 
-      {tab === "settings" && (
-        <>
-          <section className="glass settings-card">
-            <strong>حساب Google</strong>
-              <p>{connected ? "به Google Drive وصل است." : "هنوز وصل نیست. برای ارسال و خواندن سندها لازم است."}</p>
-            <div className="actions">
-              {!connected && (
-                <button className="btn-primary" type="button" title="ورود با حساب Google برای اتصال به Drive" aria-description="ورود با حساب Google برای اتصال به Drive" onClick={signIn}>
-                  ورود با Google
-                </button>
-              )}
-              {connected && passphrase && (
-                <button className="btn-ghost" type="button" title="دریافت دوبارهٔ فهرست سندها از Drive" aria-description="دریافت دوبارهٔ فهرست سندها از Drive" onClick={() => passphrase && refresh(passphrase)}>
-                  به‌روزرسانی فهرست
-                </button>
-              )}
-            </div>
-          </section>
+      {tab === "registered" && <EntriesList mode="registered" {...entryProps} />}
 
-          <section className="glass settings-card">
-            <strong>عبارت عبور</strong>
-            <p>
-              {passphrase
-                ? (isNativeApp() ? "روی همین گوشی رمزگذاری شده است." : "تا پایان نشست مرورگر نگهداری می‌شود.")
-                : "عبارت عبور را وارد کن. اگر آن را گم کنی، سندهای رمزشده قابل خواندن نیستند."}
-            </p>
-            {!passphrase && (
-              <div className="field">
-                <label htmlFor="passphrase">عبارت عبور</label>
-                <input
-                  id="passphrase"
-                  className="input"
-                  type="password"
-                  autoComplete="off"
-                  value={passphraseDraft}
-                  onChange={(event) => setPassphraseDraft(event.target.value)}
-                />
-                <div className="actions">
-                  <button className="btn-primary" type="button" title="ذخیرهٔ عبارت عبور فقط روی این گوشی" aria-description="ذخیرهٔ عبارت عبور فقط روی این گوشی" disabled={!passphraseDraft.trim()} onClick={saveTypedPassphrase}>
-                    ذخیره روی این گوشی
-                  </button>
-                </div>
-              </div>
-            )}
-            {passphrase && (
-              <div className="actions">
-                <button className="btn-ghost" type="button" title="پاک کردن عبارت عبور از این گوشی" aria-description="پاک کردن عبارت عبور از این گوشی" onClick={forgetPassphrase}>
-                  حذف از این گوشی
-                </button>
-              </div>
-            )}
-          </section>
-        </>
+      <TabBar tab={tab} onChange={setTab} />
+
+      {profileOpen && (
+        <ProfilePanel
+          profile={profile} passphrase={passphrase} connected={connected} theme={theme} busy={busy}
+          onTheme={setTheme} onSaveProfile={saveProfileValue} onSavePassphrase={(value) => void savePassphraseValue(value)}
+          onSignIn={signIn} onRefresh={() => passphrase && refresh(passphrase)} onForgetPassphrase={forgetPassphrase}
+          onExitApp={() => void exitApp()} onSignOut={() => setSignOutConfirm(true)} onClose={() => setProfileOpen(false)}
+        />
       )}
-
-      <nav className="tabs" aria-label="بخش‌ها">
-        <div className="glass tabs-inner">
-          <button type="button" title="نمایش و مدیریت سندها" aria-description="نمایش و مدیریت سندها" className={tab === "documents" ? "on" : ""} onClick={() => setTab("documents")}>
-            <ReceiptIcon />
-            سندها
-          </button>
-          <button type="button" title="بازبینی سندهای پروژه" aria-description="بازبینی سندهای پروژه" className={tab === "review" ? "on" : ""} onClick={() => setTab("review")}><ReceiptIcon />در دست بررسی</button>
-          <button type="button" title="نمایش و ثبت گزارش روزانه" aria-description="نمایش و ثبت گزارش روزانه" className={tab === "reports" ? "on" : ""} onClick={() => setTab("reports")}>
-            <ReportIcon />
-            گزارش روزانه
-          </button>
-          <button type="button" title="تنظیم اتصال و عبارت عبور" aria-description="تنظیم اتصال و عبارت عبور" className={tab === "settings" ? "on" : ""} onClick={() => setTab("settings")}>
-            <GearIcon />
-            تنظیمات
-          </button>
-        </div>
-      </nav>
 
       {wizardTarget && passphrase && (
         <ShareConfirm key={`wizard-${wizardTarget.id}`} draft={{ id: wizardTarget.id, mode: wizardTarget.mode, caption: wizardTarget.caption, entry: wizardTarget.entry, projectId: wizardTarget.projectId, projectName: wizardTarget.projectName, photos: [] }} passphrase={passphrase} busy={busy} onCancel={() => setWizardTarget(null)} onSend={() => {}} onDecision={(entry, decision, project) => decide(wizardTarget, decision, entry, project)} />
@@ -421,20 +409,26 @@ export function App() {
         <ShareConfirm key={`edit-${editTarget.id}`} draft={{ id: editTarget.id, mode: "detailed", caption: editTarget.caption, entry: editTarget.entry, projectId: editTarget.projectId, projectName: editTarget.projectName, photos: [] }} passphrase={passphrase} busy={busy} onCancel={() => setEditTarget(null)} onSend={submitEdit} />
       )}
 
-      {shared && (passphrase ? <ShareConfirm key={shared.id} draft={shared} passphrase={passphrase} busy={busy} onCancel={() => setShared(null)} onSend={submitShare} /> : shareNeedsPass ? <div className="sheet-backdrop" role="dialog"><div className="sheet"><p>برای ارسال ابتدا عبارت عبور را در تنظیمات وارد کن.</p><button className="btn-primary" onClick={() => { setTab("settings"); setShareNeedsPass(false); }}>تنظیمات</button><button className="btn-ghost" onClick={() => setShared(null)}>انصراف</button></div></div> : null)}
+      {shared && (passphrase ? <ShareConfirm key={shared.id} draft={shared} passphrase={passphrase} busy={busy} onCancel={() => setShared(null)} onSend={submitShare} /> : shareNeedsPass ? <div className="sheet-backdrop" role="dialog"><div className="sheet"><p>برای ارسال ابتدا عبارت عبور را در نمایه وارد کن.</p><button className="btn-primary" type="button" {...hint("باز کردن نمایه برای وارد کردن عبارت عبور")} onClick={() => { setProfileOpen(true); setShareNeedsPass(false); }}>نمایه</button><button className="btn-ghost" type="button" {...hint("انصراف از ثبت سند")} onClick={() => setShared(null)}>انصراف</button></div></div> : null)}
 
-      {dailyOpen && <DailyReportSheet busy={busy} onClose={() => setDailyOpen(false)} onSave={submitDaily} />}
-
-      {deleteTarget && (
+      {deleteTargets && (
         <ConfirmAction
-          title="حذف سند؟"
-          lines={[deleteTarget.caption || "سند بدون شرح", "سند و عکس‌هایش از همه‌ی جاها حذف می‌شوند. این کار برگشت ندارد."]}
+          title={deleteTargets.length > 1 ? "حذف سندها؟" : "حذف سند؟"}
+          lines={[deleteTargets.length > 1 ? `${toFa(deleteTargets.length)} سند انتخاب شده است.` : deleteTargets[0].caption || "سند بدون شرح", "سند و عکس‌هایش از همه‌ی جاها حذف می‌شوند. این کار برگشت ندارد."]}
           confirmLabel="بله، حذف کن"
           danger
           busy={busy}
-          onConfirm={() => removeDocument(deleteTarget)}
-          onCancel={() => setDeleteTarget(null)}
+          onConfirm={() => removeDocuments(deleteTargets)}
+          onCancel={() => setDeleteTargets(null)}
         />
+      )}
+
+      {exitConfirm && (
+        <ConfirmAction title="بستن برنامه؟" lines={["برنامه بسته می‌شود؛ ورود به حساب شما می‌ماند."]} confirmLabel="بله، ببند" onConfirm={() => { setExitConfirm(false); void exitApp(); }} onCancel={() => setExitConfirm(false)} />
+      )}
+
+      {signOutConfirm && (
+        <ConfirmAction title="خروج از حساب؟" lines={["از Google خارج می‌شوی و عبارت عبور از این گوشی پاک می‌شود.", "دفعهٔ بعد باید دوباره وارد شوی و عبارت عبور را بدهی."]} confirmLabel="بله، خارج شو" danger onConfirm={() => void doSignOut()} onCancel={() => setSignOutConfirm(false)} />
       )}
 
       {busy && progress && (

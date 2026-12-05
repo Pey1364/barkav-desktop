@@ -86,7 +86,7 @@ it("preselects the most recently used project", () => {
  const view = ProjectPicker({passphrase:null, value:null, onChange});
  expect(find(view, e => e.type === "small" && typeof e.props.children === "string" && e.props.children.includes("پروژهٔ مربوط"))).toBeTruthy();
  expect(find(view, e => e.type === "select").props["aria-description"]).toBeTruthy();
- expect(find(view, e => e.type === "button" && e.props.children === "افزودن پروژه").props.title).toBeTruthy();
+ expect(find(view, e => e.type === "button" && e.props["aria-label"] === "افزودن پروژه").props.title).toBe("افزودن پروژه");
  expect(onChange).toHaveBeenCalledWith({id:"87654321", name:"ب"});
  expect(find(view, e => e.type === "option").props.children).toBe("ب (87654321)");
  find(view, e => e.type === "select").props.onChange({target:{value:"12345678"}});
@@ -107,7 +107,7 @@ it("adds a coded project through the picker and removes it", () => {
  const change = (p: typeof selected) => { selected = p; onChange(p); };
  const render = () => { h.index = 0; return ProjectPicker({passphrase:null, value:selected, onChange:change}); };
  let view = render();
- find(view, e => e.type === "button" && e.props.children === "افزودن پروژه").props.onClick();
+ find(view, e => e.type === "button" && e.props["aria-label"] === "افزودن پروژه").props.onClick();
  view = render();
  find(view, e => e.type === "button" && e.props.children === "ذخیرهٔ پروژه").props.onClick();
  view = render();

@@ -1,5 +1,6 @@
 // FD-07p: project selection shared by capture and share.
 import { useEffect, useId, useState } from "react";
+import { hint } from "../ui/hint";
 import { addProject, cachedProjects, isManualProject, loadProjects, recentProjects, removeProject, type Project } from "./projects";
 
 export function ProjectPicker({ passphrase, value, onChange }: { passphrase: string | null; value: Project | null; onChange: (p: Project | null) => void }) {
@@ -29,14 +30,13 @@ export function ProjectPicker({ passphrase, value, onChange }: { passphrase: str
   }
   return <div className="field" dir="rtl">
     <label htmlFor={id}>پروژه</label>
-    <small>پروژهٔ مربوط به سند را انتخاب کنید؛ برای ثبت پروژهٔ تازه، «افزودن پروژه» را بزنید.</small>
-    <select id={id} className="select" title="انتخاب پروژه" aria-description="پروژهٔ مربوط به سند را انتخاب کنید." value={value?.id ?? ""} onChange={e => { const selected = projects.find(p => p.id === e.target.value) ?? null; onChange(selected); setNotice(selected ? `پروژهٔ «${selected.name}» انتخاب شد.` : ""); }}>
+    <small>پروژهٔ مربوط به سند را انتخاب کنید؛ برای ثبت پروژهٔ تازه، «+» را بزنید.</small>
+    <div className="project-select-row"><select id={id} className="select" title="انتخاب پروژه" aria-description="پروژهٔ مربوط به سند را انتخاب کنید." value={value?.id ?? ""} onChange={e => { const selected = projects.find(p => p.id === e.target.value) ?? null; onChange(selected); setNotice(selected ? `پروژهٔ «${selected.name}» انتخاب شد.` : ""); }}>
       {!projects.length && <option value="">پروژه‌ای ثبت نشده است</option>}
       {value && !projects.some(p => p.id === value.id) && <option value={value.id}>{value.name}</option>}
       {projects.map(p => <option key={p.id} value={p.id}>{p.id.startsWith("name:") ? p.name : `${p.name} (${p.id})`}</option>)}
-    </select>
+    </select><button className="btn-ghost project-add" type="button" aria-label="افزودن پروژه" {...hint("افزودن پروژه")} onClick={() => { setAdding(!adding); setError(""); }}>+</button></div>
     {notice && <small role="status">{notice}</small>}
-    <button className="btn-ghost" type="button" title="باز یا بسته کردن فرم پروژهٔ تازه" aria-description="برای وارد کردن نام و کد پروژه بزنید." onClick={() => { setAdding(!adding); setError(""); }}>افزودن پروژه</button>
     {value && isManualProject(value.id) && <><small>پروژهٔ دستی انتخاب‌شده از فهرست این گوشی حذف می‌شود.</small><button className="btn-ghost" type="button" title="حذف پروژهٔ دستی از این گوشی" aria-description="پروژهٔ دستی انتخاب‌شده را از فهرست این گوشی حذف کنید." onClick={() => { removeProject(value.id); const next = recentProjects(); setProjects(next); onChange(next[0] ?? null); }}>حذف پروژهٔ دستی</button></>}
     {adding && <div className="field">
       <label htmlFor={`${id}-name`}>نام پروژه</label><input id={`${id}-name`} className="input" value={name} onChange={e => setName(e.target.value)} />
